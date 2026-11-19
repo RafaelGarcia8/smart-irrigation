@@ -1,0 +1,40 @@
+# REST Client tests (VS Code): start the server with `npm run dev`,
+# then click "Send Request" above each request, top to bottom.
+# "demo" is a test account for the milestone video, not a real password.
+
+@api = http://localhost:3000/api
+
+### Register (a second run returns 400 "That username is taken")
+POST {{api}}/users
+Content-Type: application/json
+
+{"username":"demo","password":"plants-are-cool"}
+
+### Log in, then paste the token into @token below
+POST {{api}}/auth
+Content-Type: application/json
+
+{"username":"demo","password":"plants-are-cool"}
+
+###
+@token = paste-the-token-here
+
+### Add a station
+POST {{api}}/devices
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"deviceId":"PLANT-01","name":"Basil"}
+
+### Latest reading (needs AWS: works after `aws configure` with Evan's account)
+GET {{api}}/devices/PLANT-01/readings?limit=1
+X-Auth: {{token}}
+
+### No token: must be 401
+GET {{api}}/devices/PLANT-01/readings
+
+### Wrong password: must be 401
+POST {{api}}/auth
+Content-Type: application/json
+
+{"username":"demo","password":"wrong"}

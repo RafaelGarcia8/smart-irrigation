@@ -1,0 +1,15 @@
+// middleware/auth.js: protects a route with the token in the X-Auth header (zyBooks 9.2)
+const jwt = require("jwt-simple");
+
+module.exports = function (req, res, next) {
+  if (!req.headers["x-auth"]) {
+    return res.status(401).json({ error: "Missing X-Auth header" });
+  }
+  try {
+    const decoded = jwt.decode(req.headers["x-auth"], process.env.JWT_SECRET);
+    req.username = decoded.username;   // routes use this to check who owns a station
+    next();
+  } catch (ex) {
+    res.status(401).json({ error: "Invalid JWT" });
+  }
+};
