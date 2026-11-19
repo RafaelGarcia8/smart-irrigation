@@ -1,18 +1,79 @@
 # Smart Irrigation (ECE 413 · Make It Smart)
 
-Two plant stations measure soil moisture and water left, and water the plant when the soil is dry.
-An ESP32-S3 gateway relays readings over BLE → MQTT to AWS, and a web dashboard shows them.
+Two plant stations measure soil moisture (and later, the water left in their jar) and water the plant when the soil is dry.
+Each station sends its readings over Bluetooth Low Energy to an ESP32-S3 gateway, which publishes them to AWS IoT Core over MQTT with TLS.
+An IoT rule stores every reading in DynamoDB, and a web app shows each station's latest reading after you log in.
+
+```
+nRF52840 station ──BLE──▶ ESP32-S3 gateway ──MQTT/TLS──▶ AWS IoT Core ──rule──▶ DynamoDB (Readings)
+                                                                                     │
+browser ◀── pages + JSON ── Express app (local, later Lambda + API Gateway) ◀────────┘
+                                         └── MongoDB Atlas (accounts, stations)
+```
 
 ## Team
-- Rafael: firmware, cloud, web app
-- Evan: AWS account
-- Peter: hardware
 
-## Folders
-- `station/`: nRF52840 plant station firmware (Arduino)
-- `gateway/`: ESP32-S3 gateway firmware (Arduino)
-- `cloud/`: Express app (API + web pages in `public/`), runs locally and on AWS Lambda
-- `docs/`: interfaces, API docs, build log
+| Member | Role |
+|---|---|
+| Rafael | Station and gateway firmware, AWS setup, API and website |
+| Evan | AWS account |
+| Peter | Hardware |
 
-## Milestone status
-_To fill in Friday: what works, how to run each part, and the video link._
+## Milestone (due Fri Nov 20): status
+
+| Part | Status |
+|---|---|
+| Station firmware (`station/`) | Written and compiles. Reads soil moisture every 5 s, turns the LED on when the soil is dry, and sends each reading over BLE as `PLANT-01`. Needs the board to upload and calibrate. |
+| Gateway firmware (`gateway/`) | Written and compiles. Connects to Wi-Fi and AWS IoT Core (MQTT/TLS), connects to up to two stations over BLE, publishes their readings, and routes commands to the right station. Needs the board and the AWS certificate. |
+| AWS IoT Core and DynamoDB | Not set up yet: IoT Thing and policy, rule `irrigation_telemetry` → table `Readings`. Waiting for AWS access. |
+| Accounts and API (`cloud/`) | Working locally: register, log in (bcryptjs + jwt-simple, `X-Auth` header), add a station, list stations, read a station's readings. |
+| Web app (`cloud/public/`) | Working locally: home, register (with form validation), log in, and a dashboard with one card per station and an add-station form. Mobile-first layout. |
+| Lambda + API Gateway | `cloud/deploy.sh` is ready; the function isn't created yet (optional for the milestone). |
+| Milestone video | _Link goes here_ |
+
+Test account for the demo: username `demo`, password `plants-are-cool`.
+
+## How to run each part
+
+### Cloud: API and website (`cloud/`)
+
+1. Node.js 20.6 or newer (for `--env-file`), and `npm install -g nodemon` for development.
+2. `cd cloud && npm install`
+3. Copy `.env.example` to `.env` and fill in the MongoDB Atlas connection string and a JWT secret (`openssl rand -hex 32`). `.env` is git-ignored.
+4. `npm run dev` (or `npm start`), then open <http://localhost:3000>.
+5. API tests: open `cloud/requests.http` in VS Code with the REST Client extension and click **Send Request** from the top down.
+6. Readings come from DynamoDB, so the laptop needs AWS credentials: `aws configure` with your IAM user's access key, region `us-east-1`. Without them the dashboard says readings are unavailable.
+
+### Plant station (`station/`)
+
+1. Arduino IDE: board package **Seeed nRF52 Boards** (not the mbed one), board **Seeed XIAO nRF52840**.
+2. Wiring: soil sensor VCC → 3V3, GND → GND, AOUT → A0. LED on D8 through a 330 Ω resistor to GND.
+3. Upload `station/station.ino`, open the Serial Monitor at 115200 baud, and note the `raw=` value in open air and in water. Put them in `station/config.h` as `SOIL_DRY` and `SOIL_WET`, then upload again.
+4. Check with the **nRF Connect** phone app: connect to `PLANT-01` and turn on notifications for the telemetry characteristic. A JSON reading arrives every 5 s.
+5. For the second station, change `DEVICE_ID` to `PLANT-02` in `config.h` and recalibrate.
+
+On macOS the Seeed package calls `python`, which doesn't exist. Fix it once with a `platform.local.txt` in the package folder that points the UF2 step at `/usr/bin/python3` (see `docs/log.md`).
+
+### Gateway (`gateway/`)
+
+1. Arduino IDE: board package **esp32 version 3.3.13**. Don't update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32S3 Dev Module**.
+2. Tools menu: **Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)**; the sketch is too close to the default 1.2 MB limit. If the Serial Monitor stays blank, set **USB CDC On Boot → Enabled**.
+3. Libraries: NimBLE-Arduino, PubSubClient, ArduinoJson.
+4. Copy `gateway/secrets.example.h` to `gateway/secrets.h` and fill in the hotspot name and password, the AWS IoT endpoint and the three certificate files. `secrets.h` is git-ignored.
+5. To test AWS before a station works, set `FAKE_READINGS` to `1` in `gateway/config.h`. The gateway then publishes a fake PLANT-01 reading every 5 s.
+6. The Serial Monitor (115200) prints a status line every 10 s: Wi-Fi, MQTT, and which stations are connected.
+
+### Deploying to AWS Lambda
+
+After creating the Lambda function `irrigation-app` and its API Gateway once in the console:
+
+```bash
+./cloud/deploy.sh --dry-run   # build build/app.zip and list it
+./cloud/deploy.sh --env       # upload the code and copy the secrets from cloud/.env
+./cloud/deploy.sh             # upload the code only
+```
+
+## Interfaces and notes
+
+- `docs/interfaces.md`: BLE UUIDs, JSON formats and MQTT topics shared by the station, gateway and AWS.
+- `docs/log.md`: problems we hit and how we fixed them (for the report).
