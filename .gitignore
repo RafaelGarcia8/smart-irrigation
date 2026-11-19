@@ -1,0 +1,11 @@
+# secrets: never commit these
+secrets.h
+.env
+*.pem
+*.key
+*.crt
+
+# installed packages and build output
+node_modules/
+*.zip
+.DS_Store

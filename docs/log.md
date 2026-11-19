@@ -1,0 +1,11 @@
+# Build log
+
+Problems we hit, how we fixed them, and who did what.
+The final report's "Challenges", "Lessons learned" and contribution table come from here.
+
+| Date | Who | What happened | Fix |
+|---|---|---|---|
+| Nov 19 | Rafael | Repo created; Arduino cores, libraries, nodemon and REST Client installed | |
+| Nov 19 | Rafael | Seeed nRF52 core build failed: it calls `python`, which macOS doesn't have | Added `platform.local.txt` in `~/Library/Arduino15/packages/Seeeduino/hardware/nrf52/1.1.13/` pointing the UF2 step at `/usr/bin/python3` (redo this if the core is reinstalled) |
+| Nov 19 | Rafael | NimBLE-Arduino 2.5.2 doesn't compile with the ESP32 core 4.0.0 (`ble_npl_event` error) | Pinned the ESP32 core to 3.3.13; don't accept the IDE's update to 4.0.0 |
+| Nov 19 | Rafael | AWS CLI install failed (old Intel Homebrew was being removed at the same time) | Install later with `/opt/homebrew/bin/brew install awscli`; only needed once Evan's login arrives |
