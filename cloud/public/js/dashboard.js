@@ -34,6 +34,10 @@ function card(station) {
     status.appendChild(el("span", "status", "Mode: " + r.mode));
     status.appendChild(document.createTextNode(" "));
     status.appendChild(el("span", "status", "Pump: " + (r.pump ? "on" : "off")));
+    if (r.led !== undefined) {   // milestone output: LED on = "needs water"
+      status.appendChild(document.createTextNode(" "));
+      status.appendChild(el("span", "status", "LED: " + (r.led ? "on (dry)" : "off")));
+    }
     box.appendChild(status);
     const stale = Date.now() - r.ts > 30000;   // no reading for 30 s → probably offline
     box.appendChild(el("p", stale ? "error" : "muted", (stale ? "Offline? Last update " : "Updated ") + ago(r.ts)));

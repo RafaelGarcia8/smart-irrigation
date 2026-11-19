@@ -12,7 +12,7 @@ MTU:       247 (the JSON is about 100 bytes)
 
 ## Telemetry JSON (BLE notify, then MQTT)
 {"id":"PLANT-01","soil":41,"water":72,"mode":"auto","pump":0,"soilMin":35,"doseSec":5}
-Milestone version: {"id":"PLANT-01","soil":41,"mode":"auto","pump":0}
+Milestone version: {"id":"PLANT-01","soil":41,"mode":"auto","pump":0,"led":1,"soilMin":35}   (led = the milestone output; 1 means dry)
 
 ## Command JSON (MQTT, then BLE write)
 {"cmd":"mode","mode":"auto"}        {"cmd":"mode","mode":"manual"}
