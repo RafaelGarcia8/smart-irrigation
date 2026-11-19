@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Smart Irrigation</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/api.js"></script>
+  <script src="js/login.js"></script>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="index.html">Smart Irrigation</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a id="authLink" href="login.html">Log in</a>
+  </nav>
+  <main>
+    <h1>Log in</h1>
+    <form id="loginForm">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" id="loginBtn">Log in</button>
+      <p id="error" class="error" role="alert"></p>
+    </form>
+    <p>No account yet? <a href="register.html">Create one</a>.</p>
+  </main>
+</body>
+</html>

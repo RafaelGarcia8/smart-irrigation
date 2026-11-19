@@ -9,3 +9,6 @@ secrets.h
 node_modules/
 *.zip
 .DS_Store
+
+# local editor / assistant settings
+.claude/

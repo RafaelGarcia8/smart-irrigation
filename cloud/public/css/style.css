@@ -1,0 +1,108 @@
+/* public/css/style.css: one stylesheet for every page, mobile first (zyBooks 2.8, 12.3–12.5).
+   Base rules are for phones; the media queries at the bottom add room on wider screens. */
+
+:root {
+  --green: #2d6a3e;
+  --green-light: #e0eee3;
+  --text: #1d2a22;
+  --muted: #55645b;
+  --line: #c8d3ca;
+  --bg: #f4f7f3;
+  --white: #ffffff;
+  --error: #b00020;
+  --warn-bg: #fdf3dc;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+
+img { max-width: 100%; height: auto; }
+
+/* Navigation bar */
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  background: var(--green);
+}
+nav .brand { color: var(--white); font-weight: 700; text-decoration: none; margin-right: auto; }
+nav a { color: var(--white); text-decoration: none; }
+nav a:hover, nav a:focus { text-decoration: underline; }
+
+main { padding: 16px; }
+h1 { font-size: 1.6rem; margin: 8px 0 12px; }
+h2 { font-size: 1.2rem; margin: 0 0 8px; }
+
+.muted { color: var(--muted); }
+.error { color: var(--error); min-height: 1.5em; margin: 8px 0; }
+
+/* Forms */
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 380px;
+}
+label { font-weight: 600; }
+input {
+  padding: 10px;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+input:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+button {
+  padding: 10px 14px;
+  font-size: 1rem;
+  color: var(--white);
+  background: var(--green);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+
+/* Station cards on the dashboard */
+#cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.card h2 small { font-weight: 400; color: var(--muted); }
+.big { font-size: 1.6rem; font-weight: 700; margin: 4px 0; }
+.status { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--green-light); font-size: 0.9rem; }
+.notice { background: var(--warn-bg); border-radius: 6px; padding: 8px 10px; }
+
+.panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+/* Tablets and up: two cards per row */
+@media (min-width: 600px) {
+  #cards { flex-direction: row; flex-wrap: wrap; }
+  .card { flex: 1 1 calc(50% - 16px); }
+}
+
+/* Desktops: keep lines readable and center the content */
+@media (min-width: 992px) {
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+}

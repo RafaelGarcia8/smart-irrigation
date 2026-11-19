@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Irrigation</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/api.js"></script>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="index.html">Smart Irrigation</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a id="authLink" href="login.html">Log in</a>
+  </nav>
+  <main>
+    <h1>Smart Irrigation</h1>
+    <p>Plant stations measure how dry the soil is and water the plant when it needs it.
+       From this site you can see each plant's soil moisture, how much water is left, and
+       water it yourself.</p>
+    <p><a href="register.html">Create an account</a> or <a href="login.html">log in</a> to see your stations.</p>
+
+    <section class="panel">
+      <h2>How it works</h2>
+      <ul>
+        <li>Each plant station (nRF52840) reads a soil moisture sensor every 5 seconds and turns on an LED when the soil is dry.</li>
+        <li>It sends each reading over Bluetooth Low Energy to an ESP32-S3 gateway.</li>
+        <li>The gateway publishes the reading to AWS IoT Core over MQTT with TLS, and an IoT rule stores it in DynamoDB.</li>
+        <li>This website reads the stored readings and shows them on your dashboard.</li>
+      </ul>
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <h2>Team</h2>
+      <ul>
+        <li><strong>Rafael</strong>: station and gateway firmware, AWS setup, API and website</li>
+        <li><strong>Evan</strong>: AWS account</li>
+        <li><strong>Peter</strong>: hardware</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
