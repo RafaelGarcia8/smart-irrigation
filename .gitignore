@@ -1,4 +1,5 @@
 # secrets: never commit these
+gateway/certs/
 secrets.h
 .env
 *.pem

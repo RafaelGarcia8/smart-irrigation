@@ -25,13 +25,33 @@ browser ◀── pages + JSON ── Express app (local, later Lambda + API Gat
 |---|---|
 | Station firmware (`station/`) | Written and compiles. Reads soil moisture every 5 s, turns the LED on when the soil is dry, and sends each reading over BLE as `PLANT-01`. Needs the board to upload and calibrate. |
 | Gateway firmware (`gateway/`) | Written and compiles. Connects to Wi-Fi and AWS IoT Core (MQTT/TLS), connects to up to two stations over BLE, publishes their readings, and routes commands to the right station. Needs the board and the AWS certificate. |
-| AWS IoT Core and DynamoDB | Not set up yet: IoT Thing and policy, rule `irrigation_telemetry` → table `Readings`. Waiting for AWS access. |
+| AWS IoT Core and DynamoDB | Scripted and tested against a simulated AWS CLI: `aws/setup.sh` creates the IoT Thing, policy and certificate, the rule `irrigation_telemetry` → table `Readings`, and checks that a test reading gets stored. Waiting for Evan to run `aws/evan-setup.sh`. |
 | Accounts and API (`cloud/`) | Working locally: register, log in (bcryptjs + jwt-simple, `X-Auth` header), add a station, list stations, read a station's readings. |
 | Web app (`cloud/public/`) | Working locally: home, register (with form validation), log in, and a dashboard with one card per station and an add-station form. Mobile-first layout. |
-| Lambda + API Gateway | `cloud/deploy.sh` is ready; the function isn't created yet (optional for the milestone). |
+| Lambda + API Gateway | `aws/setup.sh` creates both through `cloud/deploy.sh --create` and checks the site answers. Not run yet (optional for the milestone). |
 | Milestone video | _Link goes here_ |
 
 Test account for the demo: username `demo`, password `plants-are-cool`.
+
+## AWS setup (one time)
+
+Everything runs in Evan's AWS account, region us-east-1. Evan does one step; Rafael's script does the rest.
+
+**Evan (about 2 minutes, from any computer):**
+
+1. Sign in to the AWS console and open **CloudShell** (the `>_` icon in the top bar).
+2. **Actions → Upload file →** `aws/evan-setup.sh`, then run `bash evan-setup.sh`.
+3. Send Rafael the three lines it prints at the end, privately.
+
+It creates only IAM things: Rafael's IAM user (PowerUserAccess, so no IAM or billing access, with a temporary password he must change), the roles `irrigation-lambda-role` and `irrigation-rule-role`, and optionally a $10/month budget alert.
+
+**Rafael (about 5 minutes):**
+
+1. Sign in at Evan's link, choose a new password, then account menu → **Security credentials → Create access key → Command Line Interface**.
+2. `aws configure` with that key, region `us-east-1`.
+3. `./aws/setup.sh`
+
+`aws/setup.sh` creates the `Readings` table, the IoT policy, Thing and certificate, and the IoT rule. It saves the certificates in `gateway/certs/` (git-ignored), fills in the AWS part of `gateway/secrets.h`, and adds `IOT_ENDPOINT` to `cloud/.env`. Then it deploys the website to Lambda + API Gateway. Last, it sends a test reading through IoT Core into DynamoDB, checks that the website answers, and prints its address. Running it again is safe; use `--no-deploy` to skip the website.
 
 ## How to run each part
 
@@ -59,21 +79,26 @@ On macOS the Seeed package calls `python`, which doesn't exist. Fix it once with
 1. Arduino IDE: board package **esp32 version 3.3.13**. Don't update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32S3 Dev Module**.
 2. Tools menu: **Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)**; the sketch is too close to the default 1.2 MB limit. If the Serial Monitor stays blank, set **USB CDC On Boot → Enabled**.
 3. Libraries: NimBLE-Arduino, PubSubClient, ArduinoJson.
-4. Copy `gateway/secrets.example.h` to `gateway/secrets.h` and fill in the hotspot name and password, the AWS IoT endpoint and the three certificate files. `secrets.h` is git-ignored.
+4. `aws/setup.sh` creates `gateway/secrets.h` with the AWS endpoint and the three certificates filled in; add your hotspot name and password to it. (Without the script, copy `gateway/secrets.example.h` and fill in all of it.) `secrets.h` is git-ignored.
 5. To test AWS before a station works, set `FAKE_READINGS` to `1` in `gateway/config.h`. The gateway then publishes a fake PLANT-01 reading every 5 s.
 6. The Serial Monitor (115200) prints a status line every 10 s: Wi-Fi, MQTT, and which stations are connected.
 
 ### Deploying to AWS Lambda
 
-After creating the Lambda function `irrigation-app` and its API Gateway once in the console:
+`aws/setup.sh` creates the Lambda function `irrigation-app` and the HTTP API `irrigation-api` the first time. After that:
 
 ```bash
-./cloud/deploy.sh --dry-run   # build build/app.zip and list it
-./cloud/deploy.sh --env       # upload the code and copy the secrets from cloud/.env
-./cloud/deploy.sh             # upload the code only
+./cloud/deploy.sh             # upload the code
+./cloud/deploy.sh --env       # also copy the secrets from cloud/.env into Lambda
+./cloud/deploy.sh --dry-run   # only build build/app.zip and list it
+./cloud/deploy.sh --create    # create the function and API if they're missing (aws/setup.sh runs this)
 ```
+
+Every run prints the website address.
 
 ## Interfaces and notes
 
 - `docs/interfaces.md`: BLE UUIDs, JSON formats and MQTT topics shared by the station, gateway and AWS.
+- `docs/api.md`: every API endpoint with its parameters, responses and status codes.
+- `docs/milestone-video.md`: the milestone video's shot list and narration.
 - `docs/log.md`: problems we hit and how we fixed them (for the report).
