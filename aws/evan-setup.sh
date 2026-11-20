@@ -19,8 +19,12 @@
 # Rafael builds everything else (DynamoDB, IoT Core, Lambda, API Gateway) with his own login.
 # All of it is named irrigation-… so it's easy to find. To remove his access later: IAM → Users → rafael → Delete.
 #
+# Accounts run by an organization (like a university's) may block console passwords for IAM users.
+# Then the script gives Rafael an access key instead, which is all his setup script needs.
+#
 # Safe to run again: anything that already exists is kept.
 #   bash evan-setup.sh --new-password   makes Rafael a new temporary password
+#   bash evan-setup.sh --new-key        replaces Rafael's access key (only where passwords are blocked)
 set -Eeuo pipefail
 trap 'echo; echo "Stopped at line $LINENO. Send Rafael a screenshot of the lines above."' ERR
 export AWS_PAGER=""
@@ -34,10 +38,12 @@ LOG_GROUP="/irrigation/iot-errors"
 BUDGET="irrigation-monthly"
 
 NEW_PASSWORD=0
+NEW_KEY=0
 for arg in "$@"; do
   case "$arg" in
     --new-password) NEW_PASSWORD=1 ;;
-    *) echo "Unknown option: $arg (the only option is --new-password)"; exit 1 ;;
+    --new-key) NEW_KEY=1 ;;
+    *) echo "Unknown option: $arg (use --new-password or --new-key)"; exit 1 ;;
   esac
 done
 
@@ -104,20 +110,57 @@ EOF
 aws iam put-user-policy --user-name "$USER_NAME" --policy-name irrigation-extra --policy-document "file://$WORK/user.json"
 echo "  permissions: PowerUserAccess, change own password, own access keys and MFA, pass irrigation-* roles"
 
-# Console password: 16 random letters and digits plus "-Ab3", so it meets any password policy
+# Console password: 16 random letters and digits plus "-Ab3", so it meets any password policy.
+# Some accounts (university / organization accounts) block console passwords for IAM users with a
+# service control policy. Then Rafael gets an access key instead and opens the console with aws/console.sh.
 PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-16)-Ab3"
-SHOW_PASSWORD=1
+SHOW_PASSWORD=0
+CONSOLE=1
 if have aws iam get-login-profile --user-name "$USER_NAME"; then
   if [ "$NEW_PASSWORD" = 1 ]; then
     aws iam update-login-profile --user-name "$USER_NAME" --password "$PASSWORD" --password-reset-required
+    SHOW_PASSWORD=1
     echo "  new temporary password set"
   else
-    SHOW_PASSWORD=0
     echo "  console password was set on an earlier run, keeping it"
   fi
-else
-  aws iam create-login-profile --user-name "$USER_NAME" --password "$PASSWORD" --password-reset-required > /dev/null
+elif aws iam create-login-profile --user-name "$USER_NAME" --password "$PASSWORD" \
+       --password-reset-required > /dev/null 2> "$WORK/err"; then
+  SHOW_PASSWORD=1
   echo "  console sign-in enabled with a temporary password"
+elif grep -q "AccessDenied" "$WORK/err"; then
+  CONSOLE=0
+  echo "  this account doesn't allow console passwords for IAM users (an organization policy)."
+  echo "  That's OK: Rafael gets an access key instead."
+else
+  cat "$WORK/err"
+  exit 1
+fi
+
+# Without a console password Rafael can't make his own access key, so make it here
+SHOW_KEY=0
+KEY_BLOCKED=0
+if [ "$CONSOLE" = 0 ]; then
+  step "Access key for $USER_NAME (his login for the AWS CLI)"
+  KEYS="$(aws iam list-access-keys --user-name "$USER_NAME" --query 'AccessKeyMetadata[].AccessKeyId' --output text)"
+  if [ "$NEW_KEY" = 1 ]; then
+    for k in $KEYS; do
+      [ "$k" = "None" ] || aws iam delete-access-key --user-name "$USER_NAME" --access-key-id "$k"
+    done
+    KEYS=""
+  fi
+  if [ -n "$KEYS" ] && [ "$KEYS" != "None" ]; then
+    echo "  he already has one from an earlier run, keeping it (for a new one: bash evan-setup.sh --new-key)"
+  elif aws iam create-access-key --user-name "$USER_NAME" \
+         --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text > "$WORK/key" 2> "$WORK/err"; then
+    read -r KEY_ID KEY_SECRET < "$WORK/key"
+    SHOW_KEY=1
+    echo "  created"
+  else
+    KEY_BLOCKED=1
+    cat "$WORK/err"
+    echo "  This account blocks access keys for IAM users too. The rest of the script still runs."
+  fi
 fi
 
 # ---------------------------------------------------------------- the two service roles
@@ -252,8 +295,21 @@ if [ "$SHOW_PASSWORD" = 1 ]; then
   echo "Temporary password:  $PASSWORD"
   echo "========================================================================================="
   echo "The password only works once: AWS makes him choose a new one when he signs in."
-else
+elif [ "$CONSOLE" = 1 ]; then
   echo "Rafael's sign-in page: https://$ACCOUNT.signin.aws.amazon.com/console  (username $USER_NAME)"
   echo "His password was set on an earlier run. If he needs a new one: bash evan-setup.sh --new-password"
+fi
+if [ "$SHOW_KEY" = 1 ]; then
+  echo "=========== Send these 2 lines to Rafael privately (AirDrop or a DM, not the group chat) ==========="
+  echo "Access key ID:      $KEY_ID"
+  echo "Secret access key:  $KEY_SECRET"
+  echo "===================================================================================================="
+  echo "This key is his login, so treat it like a password. Delete the message once he has run aws configure."
+  echo "To cancel it later: IAM → Users → rafael → Security credentials → Access keys."
+elif [ "$CONSOLE" = 0 ] && [ "$KEY_BLOCKED" = 0 ]; then
+  echo "Rafael already has his access key from an earlier run. For a new one: bash evan-setup.sh --new-key"
+elif [ "$KEY_BLOCKED" = 1 ]; then
+  echo "Rafael can't get his own login in this account (passwords and access keys are both blocked)."
+  echo "Send him a screenshot of this screen."
 fi
 echo "You can delete this file now: rm evan-setup.sh"

@@ -3,8 +3,9 @@
 #
 # Before the first run:
 #   1. Evan has run aws/evan-setup.sh once (it makes your IAM user and the two roles).
-#   2. You signed in at the link Evan sent, chose a new password, and created an access key
-#      (account menu → Security credentials → Create access key → Command Line Interface).
+#   2. You have your access key: the two lines evan-setup.sh printed (Evan's university account
+#      blocks console passwords). In an account that allows them, sign in at Evan's link and create
+#      it yourself: account menu → Security credentials → Create access key → Command Line Interface.
 #   3. aws configure   (that access key, region us-east-1, output json)
 #
 # Then:

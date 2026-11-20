@@ -41,15 +41,18 @@ Everything runs in Evan's AWS account, region us-east-1. Evan does one step; Raf
 
 1. Sign in to the AWS console and open **CloudShell** (the `>_` icon in the top bar).
 2. **Actions → Upload file →** `aws/evan-setup.sh`, then run `bash evan-setup.sh`.
-3. Send Rafael the three lines it prints at the end, privately.
+3. Send Rafael what it prints at the end, privately (AirDrop or a DM).
 
-It creates only IAM things: Rafael's IAM user (PowerUserAccess, so no IAM or billing access, with a temporary password he must change), the roles `irrigation-lambda-role` and `irrigation-rule-role`, and optionally a $10/month budget alert.
+Evan's account belongs to a university organization whose policy blocks console passwords for IAM users, so the script prints an **access key** for Rafael instead of a password. In an account without that block, it prints a sign-in link and a temporary password.
+
+It creates only IAM things: Rafael's IAM user (PowerUserAccess, so no IAM or billing access) and his access key, the roles `irrigation-lambda-role` and `irrigation-rule-role`, and optionally a $10/month budget alert.
 
 **Rafael (about 5 minutes):**
 
-1. Sign in at Evan's link, choose a new password, then account menu → **Security credentials → Create access key → Command Line Interface**.
-2. `aws configure` with that key, region `us-east-1`.
-3. `./aws/setup.sh`
+1. `aws configure` with the access key from Evan, region `us-east-1`, output `json`. Check it with `aws sts get-caller-identity`, which should end in `user/rafael`.
+2. `./aws/setup.sh`
+
+For the AWS console (MQTT test client, DynamoDB items, logs), run `./aws/console.sh`, or `./aws/console.sh mqtt`, `readings` or `logs` to open that page directly. It signs you in for 12 hours using your access key, since there's no console password.
 
 `aws/setup.sh` creates the `Readings` table, the IoT policy, Thing and certificate, and the IoT rule. It saves the certificates in `gateway/certs/` (git-ignored), fills in the AWS part of `gateway/secrets.h`, and adds `IOT_ENDPOINT` to `cloud/.env`. Then it deploys the website to Lambda + API Gateway. Last, it sends a test reading through IoT Core into DynamoDB, checks that the website answers, and prints its address. Running it again is safe; use `--no-deploy` to skip the website.
 
