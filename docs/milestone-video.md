@@ -16,7 +16,7 @@ The narration below is about 520 words, which takes 4 to 4½ minutes at a normal
 - [ ] Station powered, sensor in **dry** soil (or held in the air), a cup of water or wet soil next to it.
 - [ ] Gateway plugged into the Mac, `FAKE_READINGS` set to `0`, Serial Monitor open at 115200 baud and showing `stations=1 PLANT-01`.
 - [ ] Phone hotspot on, with Maximize Compatibility.
-- [ ] The two AWS tabs are in Evan's account, which only he can open. Record the 1:40–3:00 segments on his laptop while the gateway runs (or have him share his screen), and join the clips.
+- [ ] The two AWS tabs are in Evan's account, which only he can open, in region **us-east-2** (Ohio): check the region menu at the top right, or the table and messages won't show. Record the 1:40–3:00 segments on his laptop while the gateway runs (or have him share his screen), and join the clips.
 - [ ] Browser tabs, in this order:
   1. AWS IoT Core → **MQTT test client**, already subscribed to `irrigation/#`
   2. DynamoDB → Tables → **Readings → Explore table items**

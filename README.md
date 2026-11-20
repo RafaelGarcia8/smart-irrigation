@@ -25,17 +25,17 @@ browser ◀── pages + JSON ── Express app (local, later Lambda + API Gat
 |---|---|
 | Station firmware (`station/`) | Written and compiles. Reads soil moisture every 5 s, turns the LED on when the soil is dry, and sends each reading over BLE as `PLANT-01`. Needs the board to upload and calibrate. |
 | Gateway firmware (`gateway/`) | Written and compiles. Connects to Wi-Fi and AWS IoT Core (MQTT/TLS), connects to up to two stations over BLE, publishes their readings, and routes commands to the right station. Needs the board and the AWS certificate. |
-| AWS IoT Core and DynamoDB | Scripted and tested against a simulated AWS CLI: `aws/evan-aws.sh` creates the IoT Thing, policy and certificate, the rule `irrigation_telemetry` → table `Readings`, and checks that a test reading gets stored. Waiting for Evan to run it. |
+| AWS IoT Core and DynamoDB | Set up in Evan's account (us-east-2) by `aws/evan-aws.sh`: IoT Thing, policy and certificate; rule `irrigation_telemetry` → table `Readings`. A test reading published to IoT Core was stored in DynamoDB. The gateway's certificate and endpoint are in `gateway/secrets.h`. |
 | Accounts and API (`cloud/`) | Working locally: register, log in (bcryptjs + jwt-simple, `X-Auth` header), add a station, list stations, read a station's readings. |
 | Web app (`cloud/public/`) | Working locally: home, register (with form validation), log in, and a dashboard with one card per station and an add-station form. Mobile-first layout. |
-| Lambda + API Gateway | `aws/evan-aws.sh` creates both and checks the site answers. Not run yet. Rafael has no AWS access, so the deployed site is also where the readings show up. |
+| Lambda + API Gateway | Deployed: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com>. Checked Nov 19: pages load, the demo login reaches MongoDB Atlas, and the dashboard shows PLANT-01's reading from DynamoDB. |
 | Milestone video | _Link goes here_ |
 
 Test account for the demo: username `demo`, password `plants-are-cool`.
 
 ## AWS setup (Evan runs it)
 
-Everything runs in Evan's AWS account, region us-east-1. His account belongs to a university organization that doesn't allow console passwords for IAM users, so Rafael has no access to it. Evan runs one script, and Rafael gets back one file with no secrets in it.
+Everything runs in Evan's AWS account, region **us-east-2**. His account belongs to a university organization that allows only us-east-2 (us-east-1, us-west-1 and us-west-2 are blocked) and doesn't allow console passwords for IAM users, so Rafael has no access to it. Evan runs one script, and Rafael gets back one file with no secrets in it.
 
 **1. Rafael:** `./aws/make-evan-bundle.sh`, then AirDrop `build/evan-aws.zip` to Evan. The zip holds the website code, the database secrets from `cloud/.env`, and a certificate request for the gateway. The gateway's private key stays in `gateway/certs/` on Rafael's laptop.
 
@@ -43,7 +43,7 @@ Everything runs in Evan's AWS account, region us-east-1. His account belongs to 
 
 1. Open **CloudShell** (the `>_` icon in the top bar) → **Actions → Upload file →** `evan-aws.zip`
 2. `unzip -o evan-aws.zip -d irrigation && bash irrigation/evan-aws.sh`
-   It first checks what the account allows. If the organization blocks a service in us-east-1, it stops before creating anything; run it in another region with `REGION=us-west-2 bash irrigation/evan-aws.sh` (the project works in any region).
+   It uses us-east-2 and first checks what the account allows; if a service is blocked it stops before creating anything. (`REGION=… bash irrigation/evan-aws.sh` picks another region.)
 3. **Actions → Download file →** `for-rafael.json`, and send it to Rafael.
 
 The script creates:

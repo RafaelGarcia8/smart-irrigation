@@ -8,8 +8,8 @@
 #define WIFI_PASS "your-hotspot-password"
 
 // Everything below is filled in for you by aws/apply-evan-output.sh. To do it by hand:
-// AWS IoT Core → Settings → Device data endpoint (in Evan's account, region us-east-1)
-#define AWS_ENDPOINT "xxxxxxxxxxxxxx-ats.iot.us-east-1.amazonaws.com"
+// AWS IoT Core → Settings → Device data endpoint (in Evan's account, region us-east-2)
+#define AWS_ENDPOINT "xxxxxxxxxxxxxx-ats.iot.us-east-2.amazonaws.com"
 
 // Paste each file's full text between the markers, including the BEGIN/END lines.
 static const char AWS_CERT_CA[] = R"EOF(

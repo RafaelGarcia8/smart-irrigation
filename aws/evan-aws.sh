@@ -12,7 +12,7 @@
 # When Rafael changes the website, he sends a new evan-aws.zip: repeat steps 2 and 3 (step 4 isn't needed).
 # Safe to run again: anything that exists is kept and updated.
 #
-# Creates in us-east-1:
+# Creates in us-east-2:
 #   DynamoDB table Readings · IoT policy, Thing and certificate for the gateway (made from Rafael's request,
 #   so the gateway's private key never leaves his laptop) · IoT rule irrigation_telemetry → Readings,
 #   errors logged to /irrigation/iot-errors · roles irrigation-rule-role and irrigation-lambda-role ·
@@ -21,9 +21,9 @@
 set -Eeuo pipefail
 trap 'echo; echo "Stopped at line $LINENO. Send Rafael a screenshot of the lines above."' ERR
 export AWS_PAGER=""
-# Region: us-east-1 unless you pick another one, e.g.  REGION=us-west-2 bash irrigation/evan-aws.sh
-# (The project works in any region; for-rafael.json tells Rafael which one was used.)
-REGION="${REGION:-us-east-1}"
+# Region: us-east-2, the only region Evan's university organization allows for DynamoDB, IoT and Lambda
+# (us-east-1, us-west-1 and us-west-2 are blocked). Another one: REGION=… bash irrigation/evan-aws.sh
+REGION="${REGION:-us-east-2}"
 export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

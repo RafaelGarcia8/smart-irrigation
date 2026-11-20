@@ -9,14 +9,14 @@
 #                                 (MONGODB_URI, JWT_SECRET, and IOT_ENDPOINT / ANTHROPIC_API_KEY if set)
 #   ./cloud/deploy.sh --dry-run   only build the zip and list what's in it; nothing is uploaded
 #
-# Needs the AWS CLI signed in to the AWS account (region us-east-1) and the role irrigation-lambda-role.
+# Needs the AWS CLI signed in to the AWS account (region us-east-2) and the role irrigation-lambda-role.
 # Rafael has no access to Evan's account, so there Evan deploys with aws/evan-aws.sh instead;
 # aws/make-evan-bundle.sh uses --dry-run from this script to build the code zip.
 set -euo pipefail
 export AWS_PAGER=""
 
 FUNCTION="${LAMBDA_FUNCTION:-irrigation-app}"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-us-east-2}"
 ROLE="${LAMBDA_ROLE:-irrigation-lambda-role}"
 API_NAME="${API_NAME:-irrigation-api}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
