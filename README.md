@@ -57,7 +57,7 @@ Then it sends a test reading through IoT Core into DynamoDB and checks that the 
 
 **3. Rafael:** `./aws/apply-evan-output.sh ~/Downloads/for-rafael.json` saves the certificate (and checks it matches the private key), fills in the AWS part of `gateway/secrets.h`, adds `IOT_ENDPOINT` to `cloud/.env`, and prints the website address.
 
-**Updating the website:** after changing `cloud/`, run `./aws/make-evan-bundle.sh` again and send Evan the new zip. He repeats steps 2.1 and 2.2.
+**Updating the website:** see "Updating the website on AWS" below. Once auto-deploy is set up, a push to `main` is enough.
 
 **Only Evan can see the AWS console** (MQTT test client, DynamoDB items, CloudWatch logs). For debugging, or the video's AWS segments, he shares his screen.
 
@@ -93,11 +93,17 @@ On macOS the Seeed package calls `python`, which doesn't exist. Fix it once with
 
 ### Updating the website on AWS
 
-See **AWS setup** above: `./aws/make-evan-bundle.sh`, then Evan uploads the new zip and runs the script again. `cloud/deploy.sh` does the same from a laptop that has AWS credentials (`--dry-run` only builds `build/app.zip`; `--create` also creates the function and API).
+**Auto-deploy (GitHub Actions):** `.github/workflows/deploy.yml` uploads `cloud/` to the Lambda function on every push to `main` that changes `cloud/`, and on demand (**Actions → Deploy website → Run workflow**). It signs in to Evan's account through GitHub's OIDC sign-in, as a role that can only upload code to `irrigation-app`, so no AWS keys are stored in GitHub. It stays skipped until the repository variable `AWS_DEPLOY_ROLE_ARN` is set. One-time setup (5 minutes for Evan in CloudShell, then one variable for Rafael): `docs/evan-deploy-setup.md`.
+
+**Secrets and other settings** (MongoDB, JWT secret, keys) live in the function's environment variables, which auto-deploy can't change. To change them: `./aws/make-evan-bundle.sh` from an up-to-date `main`, then Evan uploads the zip and runs `evan-aws.sh` again (AWS setup above). That's also how code got deployed before auto-deploy.
+
+`cloud/deploy.sh` does the same from a laptop that has AWS credentials (`--dry-run` only builds `build/app.zip`; `--create` also creates the function and API).
 
 ## Interfaces and notes
 
 - `docs/interfaces.md`: BLE UUIDs, JSON formats and MQTT topics shared by the station, gateway and AWS.
 - `docs/api.md`: every API endpoint with its parameters, responses and status codes.
 - `docs/milestone-video.md`: the milestone video's shot list and narration.
+- `docs/evan-deploy-setup.md`: Evan's one-time setup for GitHub auto-deploy, and what it allows.
+- `docs/peter-hardware-context.md`: context for Peter's Claude session: the hardware, wiring, substitutes and firmware.
 - `docs/log.md`: problems we hit and how we fixed them (for the report).

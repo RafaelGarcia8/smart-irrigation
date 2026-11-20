@@ -1,0 +1,80 @@
+# deploy.yml: uploads the website (cloud/) to the Lambda function irrigation-app on every push to main
+# that changes cloud/, and on demand (Actions → Deploy website → Run workflow).
+#
+# It signs in to Evan's AWS account through GitHub's OIDC sign-in (no keys stored here), as the role
+# github-deploy-irrigation, which can only upload code to that one function. Setup:
+# docs/evan-deploy-setup.md. Until the repository variable AWS_DEPLOY_ROLE_ARN is set, the job is skipped.
+#
+# It only replaces the code. The secrets (MONGODB_URI, JWT_SECRET, IOT_ENDPOINT, ANTHROPIC_API_KEY) stay
+# in the function's environment variables, which this role can't change. AWS's reply to an upload includes
+# them, so the steps below only ever print the function name, time and code hash.
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloud/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets the job ask GitHub for a sign-in token that AWS checks
+  contents: read
+
+concurrency:
+  group: deploy-lambda   # one deploy at a time; a newer push waits for the running one
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-2
+      FUNCTION: irrigation-app
+      WEBSITE: ${{ vars.WEBSITE_URL || 'https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22   # same as the Lambda runtime (nodejs22.x)
+          cache: npm
+          cache-dependency-path: cloud/package-lock.json
+
+      - name: Install packages (production only)
+        working-directory: cloud
+        run: npm ci --omit=dev
+
+      # Same contents as cloud/deploy.sh builds: app code + public/ + node_modules, never .env
+      - name: Build the zip
+        working-directory: cloud
+        run: |
+          zip -r -q ../app.zip . -x ".env" ".env.example" "requests.http" "deploy.sh" "*.DS_Store"
+          if unzip -l ../app.zip | grep -q -E '(^|[[:space:]])\.env$'; then
+            echo "Stopping: .env ended up in the zip."; exit 1
+          fi
+          echo "app.zip: $(du -h ../app.zip | cut -f1), $(unzip -l ../app.zip | tail -n 1 | awk '{print $2}') files"
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - name: Upload to Lambda
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION" --zip-file fileb://app.zip \
+            --query '{Function: FunctionName, LastModified: LastModified, CodeSha256: CodeSha256}' --output table
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+          echo "Deployed commit $GITHUB_SHA"
+
+      # The home page must load, and a protected route must refuse a request without a token
+      - name: Check the website
+        run: |
+          sleep 5
+          home="$(curl -s -o /dev/null -w '%{http_code}' "$WEBSITE/")"
+          api="$(curl -s -o /dev/null -w '%{http_code}' "$WEBSITE/api/devices")"
+          echo "home page: $home (want 200)   /api/devices without a token: $api (want 401)"
+          [ "$home" = 200 ] && [ "$api" = 401 ]
