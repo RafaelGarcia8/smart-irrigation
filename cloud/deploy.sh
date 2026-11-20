@@ -9,8 +9,9 @@
 #                                 (MONGODB_URI, JWT_SECRET, and IOT_ENDPOINT / ANTHROPIC_API_KEY if set)
 #   ./cloud/deploy.sh --dry-run   only build the zip and list what's in it; nothing is uploaded
 #
-# Needs the AWS CLI signed in to Evan's account (aws configure, region us-east-1), and the role
-# irrigation-lambda-role, which aws/evan-setup.sh creates. aws/setup.sh runs "--create" for you.
+# Needs the AWS CLI signed in to the AWS account (region us-east-1) and the role irrigation-lambda-role.
+# Rafael has no access to Evan's account, so there Evan deploys with aws/evan-aws.sh instead;
+# aws/make-evan-bundle.sh uses --dry-run from this script to build the code zip.
 set -euo pipefail
 export AWS_PAGER=""
 
@@ -92,7 +93,7 @@ if aws lambda get-function --function-name "$FUNCTION" --region "$REGION" > /dev
   echo "Deployed."
 elif [ "$CREATE" = 1 ]; then
   if ! ROLE_ARN="$(aws iam get-role --role-name "$ROLE" --query Role.Arn --output text 2>/dev/null)"; then
-    echo "Role $ROLE doesn't exist yet. Evan needs to run aws/evan-setup.sh first."
+    echo "Role $ROLE doesn't exist yet (aws/evan-aws.sh creates it)."
     exit 1
   fi
   env_json "$TMP/env.json"
@@ -117,7 +118,7 @@ elif [ "$CREATE" = 1 ]; then
   echo "Created."
 else
   echo "Lambda function \"$FUNCTION\" doesn't exist yet in $REGION."
-  echo "Create it with: ./cloud/deploy.sh --create   (or run ./aws/setup.sh, which does everything)"
+  echo "Create it with: ./cloud/deploy.sh --create   (in Evan's account, aws/evan-aws.sh does it)"
   exit 1
 fi
 

@@ -1,4 +1,4 @@
-// fill-secrets.js: used by aws/setup.sh.
+// fill-secrets.js: used by aws/apply-evan-output.sh.
 // Puts the AWS endpoint and the three certificates into gateway/secrets.h, leaving the Wi-Fi lines alone.
 // If secrets.h doesn't exist yet, it starts from secrets.example.h.
 //

@@ -6,7 +6,7 @@ Accounts and stations are stored in MongoDB Atlas (Mongoose). Sensor readings ar
 | Where it runs | Base URL |
 |---|---|
 | Laptop (`npm run dev`) | `http://localhost:3000/api` |
-| AWS Lambda + API Gateway | `https://<api-id>.execute-api.us-east-1.amazonaws.com/api` (printed by `aws/setup.sh` and `cloud/deploy.sh`) |
+| AWS Lambda + API Gateway | `https://<api-id>.execute-api.us-east-1.amazonaws.com/api` (printed by `aws/evan-aws.sh` and `aws/apply-evan-output.sh`) |
 
 ## Summary
 
