@@ -6,6 +6,7 @@
 #      gateway's certificate request, so keep it out of group chats.
 #   2. AWS console → CloudShell (the >_ icon in the top bar) → Actions → Upload file → evan-aws.zip
 #   3. Run:   unzip -o evan-aws.zip -d irrigation && bash irrigation/evan-aws.sh
+#      (another region: REGION=us-west-2 bash irrigation/evan-aws.sh)
 #   4. Actions → Download file → type  for-rafael.json  → send it to Rafael (it has no secrets).
 #
 # When Rafael changes the website, he sends a new evan-aws.zip: repeat steps 2 and 3 (step 4 isn't needed).
@@ -20,7 +21,10 @@
 set -Eeuo pipefail
 trap 'echo; echo "Stopped at line $LINENO. Send Rafael a screenshot of the lines above."' ERR
 export AWS_PAGER=""
-export AWS_REGION="us-east-1" AWS_DEFAULT_REGION="us-east-1"
+# Region: us-east-1 unless you pick another one, e.g.  REGION=us-west-2 bash irrigation/evan-aws.sh
+# (The project works in any region; for-rafael.json tells Rafael which one was used.)
+REGION="${REGION:-us-east-1}"
+export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP_ZIP="$HERE/app.zip"
@@ -55,6 +59,29 @@ done
 
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "AWS account $ACCOUNT (region $AWS_REGION), signed in as $(aws sts get-caller-identity --query Arn --output text)"
+
+# University and sandbox accounts often block whole services or regions. Check before creating anything.
+step "Checking what this account allows in $AWS_REGION"
+BLOCKED=""
+for c in "dynamodb list-tables --max-items 1" "iot list-things --max-items 1" "lambda list-functions --max-items 1" \
+         "apigatewayv2 get-apis" "logs describe-log-groups --max-items 1"; do
+  name="${c%% *}"
+  # shellcheck disable=SC2086
+  if aws $c > /dev/null 2> "$WORK/err" || ! grep -q -E "AccessDenied|not authorized|explicit deny" "$WORK/err"; then
+    printf '  %-13s ok\n' "$name"
+  else
+    printf '  %-13s BLOCKED\n' "$name"
+    BLOCKED="$BLOCKED $name"
+  fi
+done
+if [ -n "$BLOCKED" ]; then
+  echo
+  echo "This account's organization blocks:$BLOCKED in $AWS_REGION. Nothing was created."
+  echo "Try another region, for example:  REGION=us-west-2 bash irrigation/evan-aws.sh"
+  echo "and send Rafael a screenshot of this."
+  exit 1
+fi
+
 read -r -p "Set up or update the irrigation project in this account? Enter to continue, Ctrl+C to stop. " _ || true
 
 # ---------------------------------------------------------------- roles
@@ -135,14 +162,25 @@ step "DynamoDB table $TABLE"
 if have aws dynamodb describe-table --table-name "$TABLE"; then
   echo "  already exists"
 else
-  # 5 read + 5 write units stays in the always-free tier; 2 stations every 5 s use about 0.4 writes/s
-  aws dynamodb create-table --table-name "$TABLE" \
-    --attribute-definitions AttributeName=deviceId,AttributeType=S AttributeName=ts,AttributeType=N \
-    --key-schema AttributeName=deviceId,KeyType=HASH AttributeName=ts,KeyType=RANGE \
-    --billing-mode PROVISIONED --provisioned-throughput ReadCapacityUnits=5,WriteCapacityUnits=5 \
-    --tags Key=project,Value=smart-irrigation > /dev/null
+  KEYS=(--attribute-definitions AttributeName=deviceId,AttributeType=S AttributeName=ts,AttributeType=N
+        --key-schema AttributeName=deviceId,KeyType=HASH AttributeName=ts,KeyType=RANGE)
+  # First choice: 5 read + 5 write units, inside the always-free tier (2 stations every 5 s ≈ 0.4 writes/s).
+  # Some organizations block provisioned tables; then use on-demand billing (well under $1 a month here).
+  if aws dynamodb create-table --table-name "$TABLE" "${KEYS[@]}" --billing-mode PROVISIONED \
+       --provisioned-throughput ReadCapacityUnits=5,WriteCapacityUnits=5 > /dev/null 2> "$WORK/err"; then
+    echo "  created (partition key deviceId, sort key ts; provisioned, free tier)"
+  elif grep -q -E "AccessDenied|explicit deny" "$WORK/err" && \
+       aws dynamodb create-table --table-name "$TABLE" "${KEYS[@]}" --billing-mode PAY_PER_REQUEST \
+         > /dev/null 2> "$WORK/err2"; then
+    echo "  created (partition key deviceId, sort key ts; on-demand billing, since provisioned tables are blocked)"
+  else
+    cat "$WORK/err" "$WORK/err2" 2> /dev/null || true
+    echo
+    echo "  This account's organization blocks creating DynamoDB tables in $AWS_REGION."
+    echo "  Try another region, for example:  REGION=us-west-2 bash irrigation/evan-aws.sh"
+    exit 1
+  fi
   aws dynamodb wait table-exists --table-name "$TABLE"
-  echo "  created (partition key deviceId, sort key ts)"
 fi
 
 # ---------------------------------------------------------------- IoT policy, Thing, certificate
@@ -261,7 +299,7 @@ else
   for try in 1 2 3 4 5 6; do
     if aws lambda create-function --function-name "$FUNCTION" --runtime nodejs22.x --handler lambda.handler \
          --role "arn:aws:iam::$ACCOUNT:role/$LAMBDA_ROLE" --timeout 30 --memory-size 512 \
-         --zip-file "fileb://$APP_ZIP" --environment "file://$WORK/env.json" --tags project=smart-irrigation \
+         --zip-file "fileb://$APP_ZIP" --environment "file://$WORK/env.json" \
          > /dev/null 2> "$WORK/err"; then
       break
     fi
@@ -278,7 +316,7 @@ if [ -z "$API_ID" ] || [ "$API_ID" = "None" ]; then
   FUNCTION_ARN="$(aws lambda get-function --function-name "$FUNCTION" --query Configuration.FunctionArn --output text)"
   # "Quick create": a $default route that sends every request to the function, auto-deployed
   API_ID="$(aws apigatewayv2 create-api --name "$API_NAME" --protocol-type HTTP --target "$FUNCTION_ARN" \
-              --tags project=smart-irrigation --query ApiId --output text)"
+              --query ApiId --output text)"
   echo "  created"
 else
   echo "  already exists"

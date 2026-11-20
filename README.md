@@ -43,6 +43,7 @@ Everything runs in Evan's AWS account, region us-east-1. His account belongs to 
 
 1. Open **CloudShell** (the `>_` icon in the top bar) → **Actions → Upload file →** `evan-aws.zip`
 2. `unzip -o evan-aws.zip -d irrigation && bash irrigation/evan-aws.sh`
+   It first checks what the account allows. If the organization blocks a service in us-east-1, it stops before creating anything; run it in another region with `REGION=us-west-2 bash irrigation/evan-aws.sh` (the project works in any region).
 3. **Actions → Download file →** `for-rafael.json`, and send it to Rafael.
 
 The script creates:
