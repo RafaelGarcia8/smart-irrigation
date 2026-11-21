@@ -8,6 +8,11 @@ function el(tag, className, text) {
   return node;
 }
 
+// A reading's value with its unit, or "no reading" if the station sent null
+function show(value, unit) {
+  return value === null ? "no reading" : value + unit;
+}
+
 // "12 s ago", "3 min ago", ...
 function ago(ts) {
   const seconds = Math.max(0, Math.round((Date.now() - ts) / 1000));
@@ -28,17 +33,21 @@ function card(station) {
   } else if (!r) {
     box.appendChild(el("p", "muted", "No readings yet. Is the station powered and near the gateway?"));
   } else {
-    box.appendChild(el("p", "big", "Soil " + r.soil + " %"));
-    if (r.water !== undefined) box.appendChild(el("p", null, "Water left: " + r.water + " %"));
+    // Show whatever the station measures: the milestone station sends temp/hum, a soil station sends soil
+    if (r.temp !== undefined) box.appendChild(el("p", "big", "Temp " + show(r.temp, " °C")));
+    if (r.hum !== undefined) box.appendChild(el("p", null, "Humidity: " + show(r.hum, " %")));
+    if (r.soil !== undefined) box.appendChild(el("p", "big", "Soil " + show(r.soil, " %")));
+    if (r.water !== undefined) box.appendChild(el("p", null, "Water left: " + show(r.water, " %")));
     const status = el("p");
     status.appendChild(el("span", "status", "Mode: " + r.mode));
     status.appendChild(document.createTextNode(" "));
     status.appendChild(el("span", "status", "Pump: " + (r.pump ? "on" : "off")));
-    if (r.led !== undefined) {   // milestone output: LED on = "needs water"
+    if (r.led !== undefined) {   // milestone output: LED on = "too hot" (temp station) or "needs water" (soil station)
       status.appendChild(document.createTextNode(" "));
-      status.appendChild(el("span", "status", "LED: " + (r.led ? "on (dry)" : "off")));
+      status.appendChild(el("span", "status", "LED: " + (r.led ? (r.temp !== undefined ? "on (hot)" : "on (dry)") : "off")));
     }
     box.appendChild(status);
+    if (r.tempMax !== undefined) box.appendChild(el("p", "muted", "The LED turns on above " + r.tempMax + " °C"));
     const stale = Date.now() - r.ts > 30000;   // no reading for 30 s → probably offline
     box.appendChild(el("p", stale ? "error" : "muted", (stale ? "Offline? Last update " : "Updated ") + ago(r.ts)));
   }

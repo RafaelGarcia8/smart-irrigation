@@ -23,7 +23,7 @@
     <section class="panel">
       <h2>How it works</h2>
       <ul>
-        <li>Each plant station (nRF52840) reads a soil moisture sensor every 5 seconds and turns on an LED when the soil is dry.</li>
+        <li>Each plant station (nRF52840) reads its sensor every 5 seconds and switches an LED by a rule. The first station measures temperature and humidity and turns the LED on when it's too hot; the final stations add soil moisture and a pump.</li>
         <li>It sends each reading over Bluetooth Low Energy to an ESP32-S3 gateway.</li>
         <li>The gateway publishes the reading to AWS IoT Core over MQTT with TLS, and an IoT rule stores it in DynamoDB.</li>
         <li>This website reads the stored readings and shows them on your dashboard.</li>
