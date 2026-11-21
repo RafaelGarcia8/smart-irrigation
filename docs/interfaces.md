@@ -13,6 +13,9 @@ MTU:       247 (the JSON is about 100 bytes)
 ## Telemetry JSON (BLE notify, then MQTT)
 {"id":"PLANT-01","soil":41,"water":72,"mode":"auto","pump":0,"soilMin":35,"doseSec":5}
 Milestone version: {"id":"PLANT-01","soil":41,"mode":"auto","pump":0,"led":1,"soilMin":35}   (led = the milestone output; 1 means dry)
+Milestone temperature station (Peter's nice!nano v2 + DHT sensor; the TA confirmed on Nov 20 that it counts):
+  {"id":"PLANT-01","temp":23.4,"hum":41.0,"mode":"auto","pump":0,"led":0,"tempMax":28.0}   (°C and %; led 1 means hotter than tempMax)
+The gateway forwards any of these unchanged, and the IoT rule stores every field, so new fields need no AWS change. The dashboard shows temp/hum, soil and water when present.
 
 ## Command JSON (MQTT, then BLE write)
 {"cmd":"mode","mode":"auto"}        {"cmd":"mode","mode":"manual"}

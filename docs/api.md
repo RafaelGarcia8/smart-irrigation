@@ -200,10 +200,13 @@ SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'
 | `deviceId` | string | IoT rule | Station ID, taken from the MQTT topic |
 | `ts` | number | IoT rule | When AWS received it, in milliseconds since 1970 |
 | `id` | string | station | Station ID, from `DEVICE_ID` |
-| `soil` | number | station | Soil moisture, 0 (dry) to 100 (wet) % |
+| `temp` | number | station | Milestone temperature station: temperature, °C |
+| `hum` | number | station | Milestone temperature station: relative humidity, % |
+| `tempMax` | number | station | Milestone temperature station: the LED turns on above this temperature (°C, default 28.0) |
+| `soil` | number | station | Soil moisture, 0 (dry) to 100 (wet) % (soil stations) |
 | `mode` | string | station | `auto` or `manual` |
 | `pump` | number | station | 1 while the pump runs, else 0 |
-| `led` | number | station | Milestone output: 1 when the soil is below `soilMin` |
+| `led` | number | station | Milestone output: 1 when it's hotter than `tempMax` (temperature station) or the soil is below `soilMin` (soil station) |
 | `soilMin` | number | station | The threshold the station is using |
 | `water` | number | station | Water left in the jar, % (final version) |
 | `doseSec` | number | station | Pump seconds per watering (final version) |
