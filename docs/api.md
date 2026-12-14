@@ -20,6 +20,7 @@ Commands and settings go to a station by publishing to its AWS IoT topic `irriga
 | GET | `/api/devices/:id/readings` | yes | A station's newest readings | 200 |
 | POST | `/api/devices/:id/command` | yes | Switch auto/manual or run/stop the output | 202 |
 | PUT | `/api/devices/:id/settings` | yes | Change `soilMin`, `doseSec`, `tempMax` and send them to the station | 200 |
+| POST | `/api/assistant` | yes | Ask the AI device assistant about your stations (read-only) | 200 |
 
 ## Conventions
 
@@ -37,7 +38,8 @@ Commands and settings go to a station by publishing to its AWS IoT topic `irriga
 | 401 | No token, a bad token, or a wrong username or password |
 | 404 | The station doesn't exist or belongs to another user |
 | 500 | Server error (`{"error": "Server error"}`), for example the database can't be reached |
-| 502 | AWS IoT refused or couldn't take a command, so it never reached the gateway |
+| 502 | AWS IoT refused or couldn't take a command, so it never reached the gateway; or the Claude API failed (assistant) |
+| 503 | The assistant isn't configured (no API key, or the key was rejected) |
 
 Every protected route answers 401 in two cases:
 
@@ -316,6 +318,58 @@ curl -X PUT http://localhost:3000/api/devices/PLANT-01/settings \
   -d '{"soilMin":40,"doseSec":6}'
 ```
 
+## POST /api/assistant
+
+The AI device assistant (extra credit). Answers a question about the logged-in user's stations using their real data. Implemented in `cloud/routes/assistant.js`.
+
+**How it works:** the API first loads the user's stations from MongoDB (ID, name, `soilMin`, `doseSec`, `tempMax`) and each station's **last 20 readings** from DynamoDB (newest first, with ISO times). It sends that JSON together with the question to **Claude (`claude-opus-5-5`, Anthropic)** through the `@anthropic-ai/sdk` package, with a fixed system prompt that tells it to answer only from that data, name the station by ID and name, and say plainly when the data doesn't support an answer. Only the user's own stations are sent. If a station's readings can't be loaded, it is sent with a `readingsError` so the answer can say its data is unavailable.
+
+**Read-only:** the route only reads MongoDB and DynamoDB, and Claude gets no tools, so it can't send commands or change settings. Changes go through [POST /api/devices/:id/command](#post-apidevicesidcommand) and [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
+
+**Headers:** `X-Auth: <token>`
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `question` | string | yes | 1 to 500 characters after trimming spaces |
+
+**Response 200**
+
+```json
+{
+  "answer": "PLANT-01 (Basil) last reported 41% soil moisture at 14:02:05, above its soilMin of 35, so it isn't watering. It's in auto mode with the pump off.",
+  "devices": ["PLANT-01", "PLANT-02"],
+  "model": "claude-opus-5-5"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `answer` | Claude's plain-text answer. If Claude declines a question, this is a polite "can't answer that" message instead of an error |
+| `devices` | The station IDs whose data was sent with the question (empty if the user has none) |
+| `model` | The model that actually answered, as reported by the Claude API |
+
+**Responses**
+
+| Code | Body |
+|---|---|
+| 200 | See above |
+| 400 | `{"error": "Ask a question of 1 to 500 characters"}`: missing, empty, non-string or too-long `question` |
+| 401 | See [Conventions](#conventions) |
+| 503 | `{"error": "The assistant is not configured"}`: `ANTHROPIC_API_KEY` isn't set on the server |
+| 503 | `{"error": "The assistant is not configured correctly"}`: the Claude API rejected the key |
+| 502 | Any other Claude API failure, with a message the page can show: `The assistant is busy right now. Try again in a minute.` (rate limit), `The AI service is overloaded right now. Try again shortly.`, `The assistant took too long to answer. Try again.` (25 s timeout), `Couldn't reach the AI service. Try again.`, `The AI service rejected the request`, `The AI service had an error. Try again.` |
+| 500 | `{"error": "Server error"}`: MongoDB couldn't be reached |
+
+The server log records only the error class and status, never the key or the prompt.
+
+```bash
+curl -X POST http://localhost:3000/api/assistant \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"question":"Does PLANT-02 need water?"}'
+```
+
 ---
 
 ## Reading
@@ -351,7 +405,6 @@ These aren't built yet.
 | Method | Path | What it will do |
 |---|---|---|
 | DELETE | `/api/devices/:id` | Remove a station from the account |
-| POST | `/api/assistant` | AI device assistant (extra credit): answers questions about the user's stations |
 
 ## Trying it
 
