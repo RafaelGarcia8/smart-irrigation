@@ -4,7 +4,7 @@ ECE 413 Web Programming and the Internet of Things, Fall 2026 · Team: Rafael, E
 
 Live website: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> · Pitch video: TODO: pitch video link · Demo video: TODO: demo video link · Demo login: see the README.
 
-> **Draft status:** written before the station v2 firmware, the command/settings endpoints, the dashboard controls, the pages and the assistant were merged. Every `TODO` must be filled in or removed before submission.
+> **Draft status:** the cloud, dashboard, pages and assistant sections match the merged code (`final/integration`); the station v2 firmware and the hardware are still to come. Every `TODO` must be filled in or removed before submission.
 
 ## 1. Overview
 
@@ -48,7 +48,7 @@ Each station is an nRF52840 board running `station/station.ino`, configured by `
 - *Safety, enforced in firmware in both modes:* the pump turns off and the red LED turns on when the water is at or below 10 % or the level sensor gives no echo; a pump run never exceeds 15 s; `doseSec` is clamped to 1–15 and `soilMin` to 0–100 whatever the command says.
 - *Outputs:* blue LED on while pumping, red LED on when the water is low.
 - *Reporting:* a full reading every 5 s and immediately after any change (pump, mode, settings), so the website can confirm a command within about a second.
-- *Temperature variant:* if a station keeps the DHT temperature/humidity sensor from the milestone, it uses the same modes and commands with `tempMax` as the setting and the LED/actuator as the output (on when hotter than `tempMax`). TODO(hardware): keep only the variant that was built, and match this section to the merged firmware.
+- *Temperature variant:* if a station keeps the DHT temperature/humidity sensor from the milestone, it uses the same modes and commands with `tempMax` as the setting and the LED/actuator as the output (on when hotter than `tempMax`). TODO(hardware): keep only the variant that was built, and match this section to the station v2 firmware once it is written.
 
 Telemetry format (`docs/interfaces.md`):
 
@@ -99,8 +99,8 @@ The Express 5 app (`cloud/app.js`) serves the static pages and a JSON API under 
 | PUT | `/api/devices/:id/settings` | yes | Save and send `soilMin`, `doseSec`, `tempMax` |
 | POST | `/api/assistant` | yes | AI assistant (read-only) |
 
-- **Command endpoint:** checks that the station exists and belongs to the logged-in user, validates the command — `{"cmd":"mode","mode":"auto"|"manual"}`, `{"cmd":"pump","on":true,"sec":1–15}` or `{"cmd":"pump","on":false}` — then publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers 202 Accepted because the station hasn't confirmed yet, or 502 if the publish to AWS IoT fails. TODO(merge): copy the exact error codes and messages from `docs/api.md`.
-- **Settings endpoint:** validates `soilMin` 0–100, `doseSec` 1–15 and `tempMax` 0–60, saves them on the station's MongoDB document, and publishes a `settings` command to that station.
+- **Command endpoint** (`POST /api/devices/:id/command`, in `cloud/routes/devices.js`): checks the station ID format and that the station belongs to the logged-in user (404 `Station not found` otherwise), then validates the body strictly. It accepts exactly `{"cmd":"mode","mode":"auto"|"manual"}`, `{"cmd":"pump","on":true,"sec":1–15}` (whole seconds; if `sec` is left out the saved `doseSec` is used) or `{"cmd":"pump","on":false}`; unknown fields, wrong types, out-of-range seconds and `"cmd":"settings"` get a 400 with a specific message (for example `sec must be a whole number of seconds from 1 to 15`). The API then rebuilds the command from the checked fields, so nothing else is forwarded, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers **202 Accepted** with `{deviceId, command, topic, sentAt}`, because the station hasn't confirmed yet, or **502** `Could not reach the station's gateway (AWS IoT publish failed)`.
+- **Settings endpoint** (`PUT /api/devices/:id/settings`): accepts at least one of `soilMin` (whole number 0–100), `doseSec` (whole number 1–15) and `tempMax` (number 0–60), as JSON numbers and nothing else (400 otherwise), saves them on the station's MongoDB document first, then publishes `{"cmd":"settings", …}` with only the given fields. It answers 200 with `published: true`, or 200 with `published: false` and a `warning` when the settings were saved but AWS IoT refused the publish, so the dashboard can tell the user to save again once the station is online.
 
 ### 2.6 Accounts and authentication
 
@@ -116,7 +116,7 @@ Pages in `cloud/public/`, all with the same navigation bar and a mobile-first re
 - **Home:** the application, the sensors and outputs, what is controlled automatically, how the stations, gateway, AWS and website connect, and each team member's contributions.
 - **References:** APIs, libraries and external code with links, and how AI tools were used.
 - **Register / Log in:** client-side validation (username 3+ letters, digits or `_`; password 8+ characters; matching confirmation) before calling the API.
-- **Dashboard:** one card per station with its latest readings, mode, output state and last update time ("Offline?" when the newest reading is more than 30 s old); an auto/manual switch, run pump (1–15 s) and stop pump buttons, a back-to-auto button, and a settings form. Clear messages when data can't be loaded or a command can't be sent (for example a 502 from the command endpoint).
+- **Dashboard** (`dashboard.html`, `js/dashboard.js`): one card per station with its latest readings, mode, output state, settings and last update time ("Offline?" when the newest reading is more than 30 s old); an auto/manual switch, run (1–15 s) and stop buttons for the pump (the LED on a temperature station), a back-to-auto button, and a settings form with the same limits as the API. The live part of each card is rebuilt on every poll, while the controls are built once so polling never wipes what the user is typing. Clear messages when data can't be loaded, when a command can't be sent (for example a 502), when settings were saved but not delivered, and when a station doesn't confirm a command.
 - **Assistant:** a chat box for questions about the user's stations (section 2.9).
 
 ### 2.8 How data reaches the dashboard, and how a command reaches the right node
@@ -130,13 +130,14 @@ Pages in `cloud/public/`, all with the same navigation bar and a mobile-first re
 3. The API publishes to `irrigation/PLANT-02/command` and answers 202.
 4. The gateway, subscribed to `irrigation/+/command`, reads `PLANT-02` from the topic and writes the payload to PLANT-02's command characteristic only. PLANT-01 never receives it.
 5. PLANT-02 switches to manual, runs the pump for 5 s (capped at 15 s), and sends a reading immediately with `"mode":"manual","pump":1`, and another when the pump stops.
-6. The dashboard shows "waiting for the station" and polls until a reading newer than the command shows the requested state; only then does the card change. If no confirmation arrives, it says so instead of showing an assumed state.
+6. The dashboard shows "Sent — waiting for PLANT-02 to confirm…", disables that card's buttons, and changes nothing in the displayed state. It polls every 2 s (instead of 5 s) until a reading with a `ts` later than the API's `sentAt` shows the expected mode, output or settings; only then does it report the command as done. If no such reading arrives within 20 s, it says the station didn't confirm, instead of showing an assumed state.
 
 ### 2.9 AI device assistant (extra credit)
 
-- **LLM:** Claude (model `claude-opus-5-5`, low effort) through the Anthropic API, called only from the server with `ANTHROPIC_API_KEY`.
-- **How data is supplied:** for every question, `POST /api/assistant` first loads the logged-in user's stations (names, IDs, settings) from MongoDB and each station's recent readings from DynamoDB, then sends them to Claude as a JSON block alongside the question. The instructions tell Claude to answer only from that data, name the station in every answer, and say clearly when the data can't answer the question.
-- **Read-only:** the endpoint has no way to send commands or change settings; changes go through the normal authenticated dashboard controls. If the model refuses or the call fails, the server returns a fallback message instead of an error page.
+- **LLM:** Claude, model `claude-opus-5-5` with low effort, through the Anthropic API (`@anthropic-ai/sdk`), called only from the server (`cloud/routes/assistant.js`) with `ANTHROPIC_API_KEY`. The page (`assistant.html`, `js/assistant.js`) only sends the question.
+- **How data is supplied:** for every question, `POST /api/assistant` (logged-in users only) first loads the user's stations (ID, name, `soilMin`, `doseSec`, `tempMax`) from MongoDB and each station's **last 20 readings** from DynamoDB, converted to ISO times. This context, with the current server time, goes to Claude as one JSON block inside `<station_data>` tags in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that JSON, to name the station by ID and name and quote its actual numbers and times, to say plainly when the data doesn't support an answer, to report a station with a `readingsError` as unavailable, and to point the user to the dashboard for any change.
+- **Read-only:** Claude is given no tools, so it can only return text, and the route only reads MongoDB and DynamoDB; every change to a station still goes through the authenticated command and settings endpoints.
+- **Refusals and errors:** the request enables the API's server-side refusal fallback (`fallbacks: "default"`), and if the final answer is still a refusal the user gets a polite "can't answer that" message. A question that is empty or over 500 characters gets 400; no token gets 401; Claude API failures (rate limit, overload, timeout, connection, rejected request) get 502 with a readable message; a missing or rejected API key gets 503. The SDK timeout (25 s) stays under API Gateway's 30 s limit.
 
 ## 3. File descriptions
 
@@ -155,14 +156,24 @@ Pages in `cloud/public/`, all with the same navigation bar and a mobile-first re
 | `cloud/models/user.js` | User model (username, bcrypt hash) |
 | `cloud/models/device.js` | Station model (`deviceId`, name, owner, automatic settings) |
 | `cloud/models/reading.js` | DynamoDB query for a station's newest readings |
+| `cloud/lib/iot.js` | Publishes one command to `irrigation/<id>/command` through AWS IoT (`IOT_ENDPOINT`); comments explain the routing to one station |
 | `cloud/routes/users.js` | Register and log in |
 | `cloud/routes/devices.js` | List and register stations, readings, command and settings endpoints |
-| `cloud/routes/assistant.js` | AI assistant endpoint (TODO(merge): confirm file name) |
-| `cloud/public/*.html` | Home, references, register, log in, dashboard, assistant pages |
-| `cloud/public/js/api.js` | Token storage, authenticated requests, log out, navigation |
-| `cloud/public/js/dashboard.js` | Station cards, polling, controls, waiting-for-confirmation logic, settings form |
-| `cloud/public/js/*.js` | Page scripts for log in, register and the assistant |
-| `cloud/public/css/style.css` | Mobile-first responsive styles |
+| `cloud/routes/assistant.js` | AI assistant endpoint: gathers the user's station data, asks Claude, returns the answer (read-only) |
+| `cloud/public/index.html` | Home page: application, sensors and outputs, automatic control, architecture, team contributions |
+| `cloud/public/references.html` | References: APIs, libraries, external code, how AI tools were used |
+| `cloud/public/register.html`, `login.html` | Register and log in forms |
+| `cloud/public/dashboard.html` | Dashboard page (cards are built by `js/dashboard.js`) |
+| `cloud/public/assistant.html` | AI assistant chat page |
+| `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
+| `cloud/public/js/dashboard.js` | Station cards, polling, controls, command confirmation from reported state, settings form |
+| `cloud/public/js/login.js`, `register.js` | Log in and register scripts (client-side validation) |
+| `cloud/public/js/assistant.js` | Assistant chat: sends the question, shows answers with `textContent` |
+| `cloud/public/css/style.css` | Mobile-first responsive base styles |
+| `cloud/public/css/pages.css` | Home and references layout and nav, with media queries for tablet and desktop |
+| `cloud/public/css/assistant.css` | Assistant chat layout |
+| `cloud/package.json` | Node dependencies and the `start`/`dev` scripts |
+| `cloud/.env.example` | Names of the local environment variables (values are never committed) |
 | `cloud/requests.http` | REST Client requests for every endpoint |
 | `cloud/deploy.sh` | Manual deploy from a laptop with AWS credentials |
 | `aws/evan-aws.sh` | Creates all AWS resources in CloudShell; checks service access first; safe to re-run |
@@ -175,7 +186,7 @@ Pages in `cloud/public/`, all with the same navigation bar and a mobile-first re
 | `docs/log.md` | Build log: problems and fixes |
 | `docs/demo-video.md`, `docs/pitch-video.md`, `docs/milestone-video.md` | Video scripts |
 
-TODO(merge): check this table against the merged tree (`git ls-files`) and add any file the parallel branches created.
+The table matches the merged tree (`final/integration`). If the station v2 firmware adds files, add them here.
 
 ## 4. Results
 

@@ -62,10 +62,10 @@ If the stations use the temperature variant, the same modes and commands apply w
 ### How a command reaches the right station
 
 1. The owner presses a control on the dashboard; the page sends `POST /api/devices/PLANT-02/command` with the token in the `X-Auth` header.
-2. The API checks the token (`middleware/auth.js`), checks that PLANT-02 belongs to this user, validates the command, and publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/PLANT-02/command` only. It answers 202 (accepted), or 502 if AWS IoT can't be reached.
+2. The API checks the token (`middleware/auth.js`), checks that PLANT-02 belongs to this user (404 otherwise), validates the command (400 for anything malformed or out of range), rebuilds it from the checked fields, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/PLANT-02/command` only. It answers 202 with `sentAt` (the publish time), or 502 if the AWS IoT publish fails.
 3. The gateway is subscribed to `irrigation/+/command`. `onMqttMessage()` reads the station ID out of the topic, finds that station's BLE connection, and writes the command to that station's command characteristic only. A command for a station that isn't connected is dropped and logged, never sent to the other one.
 4. The station applies the command and immediately sends a new reading with its new mode and output.
-5. The dashboard shows "waiting for the station" and keeps polling until that reading confirms the change, so the card always shows the state the station reports, not an assumed one.
+5. The dashboard shows "Sent — waiting for PLANT-02 to confirm…", changes nothing on the card, and polls every 2 s until a reading newer than `sentAt` shows the expected mode, output or settings. If none arrives within 20 s it says the station didn't confirm. The card always shows the state the station reports, not an assumed one.
 
 ## Repository layout
 
@@ -84,8 +84,14 @@ If the stations use the temperature variant, the same modes and commands apply w
 | `cloud/models/user.js`, `device.js`, `reading.js` | User and Device (MongoDB); Reading queries DynamoDB newest first |
 | `cloud/routes/users.js` | Register and log in |
 | `cloud/routes/devices.js` | Stations, readings, commands and settings |
-| `cloud/routes/assistant.js` | AI device assistant endpoint (TODO(merge): confirm the file name after the assistant branch is merged) |
-| `cloud/public/` | Web pages: home, references, register, log in, dashboard, assistant; `js/api.js` keeps the token and builds the nav; `css/style.css` is the responsive layout |
+| `cloud/routes/assistant.js` | AI device assistant: `POST /api/assistant` loads the user's station data, asks Claude, returns the answer (read-only) |
+| `cloud/lib/iot.js` | Publishes one command to `irrigation/<id>/command` through AWS IoT (`IOT_ENDPOINT`) |
+| `cloud/public/index.html`, `references.html` | Home page (application, sensors and outputs, automatic control, architecture, team) and references page (APIs, libraries, AI-tool use) |
+| `cloud/public/register.html`, `login.html`, `dashboard.html`, `assistant.html` | Register, log in, dashboard and assistant pages |
+| `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
+| `cloud/public/js/dashboard.js` | Station cards, polling, auto/manual and pump controls, settings form, command confirmation from reported state |
+| `cloud/public/js/login.js`, `register.js`, `assistant.js` | Log in, register (form validation) and assistant chat scripts |
+| `cloud/public/css/style.css`, `pages.css`, `assistant.css` | Mobile-first responsive styles: base, home/references pages and nav, assistant chat |
 | `cloud/requests.http` | Every API request, for the VS Code REST Client extension |
 | `cloud/deploy.sh` | Deploys from a laptop that has AWS credentials |
 | `aws/evan-aws.sh` | Builds the whole AWS side in CloudShell (IoT Thing, policy, certificate, rule, DynamoDB, Lambda, API); safe to re-run |
@@ -169,17 +175,26 @@ Full parameters, responses and status codes: **[docs/api.md](docs/api.md)**. Pro
 | GET | `/api/devices` | yes | The user's stations, each with its newest reading |
 | POST | `/api/devices` | yes | Register a station (`PLANT-` and two digits) |
 | GET | `/api/devices/:id/readings?limit=` | yes | A station's newest readings (owner only, up to 100) |
-| POST | `/api/devices/:id/command` | yes | Send `{"cmd":"mode","mode":"auto"\|"manual"}`, `{"cmd":"pump","on":true,"sec":1–15}` or `{"cmd":"pump","on":false}` to that station only (owner only); 202, or 502 if AWS IoT fails |
-| PUT | `/api/devices/:id/settings` | yes | Save `soilMin` (0–100), `doseSec` (1–15), `tempMax` (0–60) and send them to the station |
-| POST | `/api/assistant` | yes | Ask the AI assistant about your stations (read-only) |
+| POST | `/api/devices/:id/command` | yes | Send `{"cmd":"mode","mode":"auto"\|"manual"}`, `{"cmd":"pump","on":true,"sec":1–15}` (`sec` defaults to the saved `doseSec`) or `{"cmd":"pump","on":false}` to that station only (owner only). 202 with `sentAt`; 400 bad command; 404 not your station; 502 AWS IoT publish failed |
+| PUT | `/api/devices/:id/settings` | yes | Save any of `soilMin` (0–100), `doseSec` (1–15), `tempMax` (0–60) in MongoDB and send them to the station. 200 with `published: true`, or `published: false` and a `warning` if the station couldn't be reached; 400 bad value |
+| POST | `/api/assistant` | yes | Ask the AI assistant about your stations (read-only); see below |
 
 ## AI device assistant (extra credit)
 
 The **Assistant** page (`assistant.html`) answers questions about the logged-in user's stations, such as "Has PLANT-02 been watered today?" or "Which plant is drier?".
 
-- **LLM:** Claude, model `claude-opus-5-5`, through the Anthropic API (low effort), called from the server only; the key (`ANTHROPIC_API_KEY`) never reaches the browser.
-- **How data is supplied:** for each question, `POST /api/assistant` first loads the user's stations and settings from MongoDB and each station's recent readings from DynamoDB, then sends them to Claude as JSON context together with the question. Claude is told to answer only from that data, to name the station it is talking about, and to say plainly when the data can't answer the question.
-- **Read-only:** the assistant can't send commands or change settings; changes go through the normal authenticated dashboard controls. If the model declines to answer, the server returns a plain fallback message.
+- **LLM:** Claude, model `claude-opus-5-5`, through the Anthropic API (`@anthropic-ai/sdk`, low effort), called from `cloud/routes/assistant.js` on the server only; the key (`ANTHROPIC_API_KEY`) never reaches the browser.
+- **How data is supplied:** for each question, `POST /api/assistant` first loads the user's stations and settings from MongoDB and each station's **last 20 readings** from DynamoDB (with ISO times), then puts them as one JSON block (`<station_data>…</station_data>`) in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that data, to name the station by ID and name and quote its numbers, and to say plainly when the data can't answer the question. A station whose readings can't be loaded is sent with a `readingsError`, so Claude says its data is unavailable.
+- **Read-only:** Claude gets no tools, so it can only produce text; the route only reads MongoDB and DynamoDB. Changes go through the normal authenticated dashboard controls.
+- **Safety and errors:** the request uses the API's server-side refusal fallback (`fallbacks: "default"`); if the answer is still a refusal, the user gets a polite "can't answer that" message instead of an error.
+
+| Request | Response |
+|---|---|
+| `POST /api/assistant` with `X-Auth` and `{"question": "…"}` (1–500 characters) | 200 `{"answer": "…", "devices": ["PLANT-01", "PLANT-02"], "model": "…"}` |
+| Missing or too-long question | 400 `{"error": "Ask a question of 1 to 500 characters"}` |
+| No or bad token | 401 |
+| Claude API busy, overloaded, timed out, unreachable or rejected the request | 502 with a message the page shows |
+| `ANTHROPIC_API_KEY` missing or not accepted | 503 `{"error": "The assistant is not configured"}` (or `…not configured correctly`) |
 
 ## Team
 
