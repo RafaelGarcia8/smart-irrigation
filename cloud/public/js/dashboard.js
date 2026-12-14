@@ -90,7 +90,13 @@ function fillLive(live, station) {
     status.appendChild(el("span", "status" + (isOn(r.pump) ? " on" : ""), "Pump: " + (isOn(r.pump) ? "on" : "off")));
   }
   if (r.led !== undefined) {   // milestone output: LED on = "too hot" (temp station) or "needs water" (soil station)
-    const ledText = isOn(r.led) ? (r.temp !== undefined ? "on (hot)" : "on (dry)") : "off";
+    // The reason "hot"/"dry" only holds in auto mode; in manual the LED is on because the user ran the output
+    let ledText = "off";
+    if (isOn(r.led)) {
+      if (r.mode === "auto") ledText = r.temp !== undefined ? "on (hot)" : "on (dry)";
+      else if (r.mode === "manual") ledText = "on (manual)";
+      else ledText = "on";
+    }
     status.appendChild(el("span", "status" + (isOn(r.led) ? " on" : ""), "LED: " + ledText));
   }
   live.appendChild(status);
