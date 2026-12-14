@@ -1,18 +1,18 @@
-// routes/assistant.js: the AI device assistant (extra credit).
+// routes/assistant.js: the AI device assistant for the two-room smart ventilation system (extra credit).
 //
 // How it works, in order:
 //   1. The auth middleware checks the X-Auth token, so only a logged-in user can ask.
-//   2. We gather the data FIRST: the user's stations from MongoDB (name and automatic settings)
-//      and each station's newest readings from DynamoDB (soil/temperature, mode, pump/LED state, time).
+//   2. We gather the data FIRST: the user's rooms from MongoDB (name and fan limits tempMax/humMax)
+//      and each room's newest readings from DynamoDB (temperature, humidity, mode, fan state, time).
 //   3. That data goes to Claude (Anthropic's LLM, model below) as a compact JSON block inside the
 //      user message, together with the question. The system prompt tells Claude to answer only
-//      from that JSON, to name the station it is talking about, and to say so plainly when the
-//      data doesn't support an answer (for example, a weather forecast).
-//   4. We return Claude's text answer, the station IDs it was given, and the model that answered.
+//      from that JSON, to name the room it is talking about, and to say so plainly when the
+//      data doesn't support an answer (for example, last month's temperature: we only send ~20 readings).
+//   4. We return Claude's text answer, the room (device) IDs it was given, and the model that answered.
 //
 // Read-only by design: this route only reads MongoDB and DynamoDB. Claude gets no tools, so it
 // cannot publish MQTT commands or change settings; it can only produce text. Every change to a
-// station still goes through the normal authenticated dashboard controls and command endpoints.
+// room's fan or limits still goes through the normal authenticated dashboard controls and command endpoints.
 const router = require("express").Router();
 const Anthropic = require("@anthropic-ai/sdk");
 const auth = require("../middleware/auth");
@@ -22,24 +22,29 @@ const Reading = require("../models/reading");
 // Claude Opus 5.5: Anthropic's current default model for the Claude API (per the claude-api docs).
 // response.model is what we report to the page, since a server-side fallback may answer instead.
 const MODEL = "claude-opus-5-5";
-const READINGS_PER_DEVICE = 20;   // ~100 s of history at one reading every 5 s; keeps the prompt small
+const READINGS_PER_DEVICE = 20;   // ~100 s of history per room at one reading every 5 s; keeps the prompt small
 const MAX_QUESTION = 500;
 
-// Kept identical on every request (device data goes in the user message), so it never changes.
+// Kept identical on every request (room data goes in the user message), so it never changes.
 const SYSTEM_PROMPT = [
-  "You are the Smart Irrigation device assistant for an ECE 413 IoT project.",
-  "Each request gives you a JSON block with the user's plant stations: their ID, name, automatic",
-  "settings (soilMin = water when soil moisture % drops below it, doseSec = seconds of pumping per dose,",
-  "tempMax = LED/actuator turns on above this temperature), and their most recent readings, newest first,",
-  "with ISO times. \"now\" is the current server time.",
+  "You are the Smart Ventilation assistant for an ECE 413 IoT project.",
+  "The user has rooms, each with a temperature/humidity sensor and a fan, controlled by its own station.",
+  "In auto mode the station turns the fan on when temp >= tempMax or hum >= humMax, and turns it off",
+  "again once both are back below their limits (with a little hysteresis so it doesn't flicker).",
+  "In manual mode the fan stays however the user last commanded it, whatever the readings.",
+  "Each request gives you a JSON block with the user's rooms: deviceId, name, settings (tempMax in",
+  "degrees C, humMax in % relative humidity), and only the most recent ~20 readings, newest first, with",
+  "ISO times (temp, hum, mode, fan 1 = on / 0 = off, and the tempMax/humMax the station reported).",
+  "\"now\" is the current server time.",
   "Rules:",
-  "- Answer only from that JSON data. Do not guess or use outside knowledge about the plants or the weather.",
-  "- Always name the station you are talking about by ID and name (for example \"PLANT-01 (Basil)\"),",
+  "- Answer only from that JSON data. Do not guess or use outside knowledge (no weather or forecasts).",
+  "- Always name the room you are talking about by name and ID (for example \"Room 1 (PLANT-01)\"),",
   "  and quote its actual numbers and times.",
-  "- If the data does not contain what is needed to answer, say plainly that the station data doesn't",
-  "  support an answer, and say what data is available instead.",
-  "- If a station has a readingsError or no readings, say its data is unavailable.",
-  "- You cannot change devices, modes, settings or the pump. If asked to, tell the user to use the",
+  "- Only the last ~20 readings per room are available (a couple of minutes). If the question needs",
+  "  anything else, such as last week or last month, say plainly that the data doesn't support an",
+  "  answer and say what time range you do have.",
+  "- If a room has a readingsError or no readings, say its data is unavailable.",
+  "- You cannot change rooms, modes, limits or fans. If asked to, tell the user to use the",
   "  dashboard controls.",
   "- Keep answers to a few sentences of plain text, no Markdown.",
 ].join("\n");
@@ -57,24 +62,23 @@ function getClient() {
   return client;
 }
 
-// One station's context: its settings plus recent readings with readable times.
-// If DynamoDB fails, the station is still included with a readingsError, so Claude can say
-// "PLANT-02's data is unavailable" instead of the whole request failing.
+// One room's context: its limits plus recent readings with readable times.
+// If DynamoDB fails, the room is still included with a readingsError, so Claude can say
+// "Room 2's data is unavailable" instead of the whole request failing.
 async function deviceContext(d) {
-  const settings = { soilMin: d.soilMin, doseSec: d.doseSec };
-  if (d.tempMax !== undefined) settings.tempMax = d.tempMax;   // temperature-station variant
-  const station = { deviceId: d.deviceId, name: d.name || d.deviceId, settings: settings };
+  const settings = { tempMax: d.tempMax, humMax: d.humMax };   // auto-mode fan limits
+  const room = { deviceId: d.deviceId, name: d.name || d.deviceId, settings: settings };
   try {
     const items = await Reading.latest(d.deviceId, READINGS_PER_DEVICE);
-    station.readings = items.map(function (r) {
-      const { deviceId, ts, ...fields } = r;   // deviceId is already on the station
+    room.readings = items.map(function (r) {
+      const { deviceId, ts, ...fields } = r;   // deviceId is already on the room
       return { time: new Date(Number(ts)).toISOString(), ...fields };
     });
   } catch (ex) {
     console.error("Assistant: readings unavailable for " + d.deviceId + ": " + ex.message);
-    station.readingsError = "Readings could not be loaded from the database right now";
+    room.readingsError = "Readings could not be loaded from the database right now";
   }
-  return station;
+  return room;
 }
 
 // Text from the answer's "text" blocks only (thinking/fallback blocks are skipped).
@@ -123,14 +127,14 @@ router.post("/assistant", auth, async function (req, res) {
     return res.status(503).json({ error: "The assistant is not configured" });
   }
 
-  // Step 2: gather real data before asking the LLM. lean() keeps any stored field (e.g. tempMax).
+  // Step 2: gather real data before asking the LLM. lean() returns every stored field as a plain object.
   const devices = await Device.find({ owner: req.username }).sort({ deviceId: 1 }).lean();
-  const stations = await Promise.all(devices.map(deviceContext));
-  const context = { now: new Date().toISOString(), stations: stations };
+  const rooms = await Promise.all(devices.map(deviceContext));
+  const context = { now: new Date().toISOString(), rooms: rooms };
 
   // Step 3: ask Claude. The data and question share the user message; the system prompt is fixed.
   const userMessage =
-    "<station_data>\n" + JSON.stringify(context) + "\n</station_data>\n\n" +
+    "<room_data>\n" + JSON.stringify(context) + "\n</room_data>\n\n" +
     "Question: " + question;
 
   let response;
@@ -158,13 +162,13 @@ router.post("/assistant", auth, async function (req, res) {
   // Step 4: reply. A refusal (even after the fallback) becomes a polite answer, not an error.
   let answer;
   if (response.stop_reason === "refusal") {
-    answer = "Sorry, I can't answer that one. Try asking about your stations' readings, mode or pump.";
+    answer = "Sorry, I can't answer that one. Try asking about your rooms' temperature, humidity, mode or fan.";
   } else {
     answer = answerText(response) || "Sorry, I couldn't come up with an answer. Try rephrasing the question.";
   }
   res.json({
     answer: answer,
-    devices: stations.map(function (s) { return s.deviceId; }),
+    devices: rooms.map(function (s) { return s.deviceId; }),
     model: response.model,
   });
 });
