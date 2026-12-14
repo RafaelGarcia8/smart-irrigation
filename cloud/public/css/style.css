@@ -106,3 +106,46 @@ button:disabled { opacity: 0.6; cursor: default; }
 @media (min-width: 992px) {
   main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
 }
+
+/* Dashboard: readings, reported state and device controls (mobile first) */
+.readings { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.status-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.status.on { background: #cfe8ff; }
+.status.manual { background: var(--warn-bg); }
+
+.controls { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.control-label { font-weight: 600; width: 100%; }
+.controls button, .settings button { min-height: 44px; }   /* big enough to tap on a phone */
+.control-row button { flex: 1 1 auto; }
+.sec-input { width: 5em; min-height: 44px; }
+button.secondary { color: var(--green); background: var(--white); border: 1px solid var(--green); }
+
+/* Auto / Manual switch: the highlighted half is the mode the station reports */
+.segmented { display: flex; flex: 1 1 100%; }
+.segmented .seg { flex: 1; color: var(--green); background: var(--white); border: 1px solid var(--green); border-radius: 0; }
+.segmented .seg:first-child { border-radius: 6px 0 0 6px; }
+.segmented .seg:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.segmented .seg[aria-pressed="true"] { color: var(--white); background: var(--green); }
+
+.settings { max-width: none; margin-top: 4px; }
+.settings h3 { font-size: 1rem; margin: 0; }
+
+/* Command feedback under each card's controls */
+.cmd-status { min-height: 1.5em; margin: 8px 0 0; }
+.cmd-status.pending, .cmd-status.ok, .cmd-status.fail { border-radius: 6px; padding: 8px 10px; }
+.cmd-status.pending { background: var(--warn-bg); }
+.cmd-status.ok { background: var(--green-light); }
+.cmd-status.fail { color: var(--error); background: #fde7ea; }
+
+/* Tablets and up: labels sit beside their controls */
+@media (min-width: 600px) {
+  .control-label { width: auto; min-width: 6em; }
+  .segmented { flex: 0 1 240px; }
+}
