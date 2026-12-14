@@ -1,68 +1,65 @@
 # Interfaces
 
-Agreed formats between the station, the gateway, AWS and the website.
+Agreed formats between the nodes, the gateway, AWS and the website.
 Change this file only when the whole team agrees.
 
-## BLE (station ↔ gateway)
-Names:     PLANT-01, PLANT-02
+> **Change of application (Dec 13, 2026, directed by Rafael):** the project is now
+> **two-room smart ventilation**. Each room has an identical node (DHT11 temperature + humidity,
+> a fan output, a mode LED). **Evan and Peter should be told.** The node IDs `PLANT-01` / `PLANT-02`,
+> the BLE UUIDs and the MQTT topics predate this change and stay as they are, so the gateway and AWS
+> need no change. The soil/pump/water formats below are kept only as history.
+
+## BLE (node ↔ gateway)
+Names:     PLANT-01 (room 1), PLANT-02 (room 2)
 Service:   b04ee475-168d-455e-b815-bfc12dccbb47
 Telemetry: 0c360fcc-a1fa-4951-808f-1bc7d79a6503   notify + read
 Command:   3116ec59-c25b-470f-b257-720b4eb163c2   write
 MTU:       247 (the JSON is about 100 bytes)
 
-## Telemetry JSON (BLE notify, then MQTT)
-{"id":"PLANT-01","soil":41,"water":72,"mode":"auto","pump":0,"soilMin":35,"doseSec":5}
-Milestone version: {"id":"PLANT-01","soil":41,"mode":"auto","pump":0,"led":1,"soilMin":35}   (led = the milestone output; 1 means dry)
-Milestone temperature station (Peter's nice!nano v2 + DHT sensor; the TA confirmed on Nov 20 that it counts):
-  {"id":"PLANT-01","temp":23.4,"hum":41.0,"mode":"auto","pump":0,"led":0,"tempMax":28.0}   (°C and %; led 1 means hotter than tempMax)
-The gateway forwards any of these unchanged, and the IoT rule stores every field, so new fields need no AWS change. The dashboard shows temp/hum, soil and water when present.
-
-### Station firmware v2 (final; station/station.ino, kind chosen in station/config.h)
-A station sends a full reading every 5 s AND right away after any change (output on/off, mode,
-settings, red LED), so the website can confirm a command from the state the station reports.
-
-TEMP station (PLANT-01, DHT11):
-  {"id":"PLANT-01","temp":23.4,"hum":41,"mode":"auto","pump":0,"led":0,"tempMax":28}
-  temp     °C, one decimal (a DHT11 gives whole degrees); null when there was no good read in the last 15 s
+## Telemetry JSON (BLE notify, then MQTT): current, ventilation node
+{"id":"PLANT-01","temp":23.4,"hum":41,"mode":"auto","fan":0,"tempMax":26,"humMax":60}
+  id       PLANT-01 | PLANT-02
+  temp     °C, one decimal (a DHT11 gives whole degrees); null after a failed or missing read
   hum      % relative humidity, one decimal; null together with temp
   mode     "auto" | "manual"
-  led      1 = the output (LED, plus an optional fan) is on
-  pump     ALWAYS EQUAL TO led on a temperature station: it mirrors the output, so the dashboard's
-           Run pump / Stop pump confirmation works on this station too
-  tempMax  °C, the auto threshold (0–60). Auto: output on when temp > tempMax, off when
-           temp < tempMax − 0.5 (0.5 °C hysteresis). No recent good reading in auto → output off
+  fan      1 = fan output on, 0 = off
+  tempMax  °C (0–50), default 26
+  humMax   % (0–100), default 60
+A node sends a reading every 5 s (each new sample) AND right away after any change (fan, mode,
+settings), so the website can confirm a command from the state the node reports.
 
-SOIL station (PLANT-02, soil probe + motor as the "pump"):
-  {"id":"PLANT-02","soil":41,"mode":"auto","pump":0,"soilMin":35,"doseSec":5,"led":0}
-  soil     0–100 % from the calibrated probe; null before the first read
-  mode     "auto" | "manual"
-  pump     1 = motor running (blue LED on)
-  soilMin  % (0–100). Auto: Watching → Dosing (soil < soilMin: pump on for doseSec) → Soaking (pump off 2 min) → Watching
-  doseSec  seconds per dose (1–15)
-  led      1 = red LED "soil dry" (soil < soilMin), in both modes
-  No "water" field: this station has no water-level sensor (the kit's only analog probe is used
-  as the soil probe), so the design's water-low rule is not implemented.
+AUTO rule: fan ON when temp >= tempMax OR hum >= humMax; OFF when temp <= tempMax − 1 °C AND
+hum <= humMax − 5 %; between the two bands the fan keeps its state. A bad or missing reading in
+auto turns the fan off (and temp/hum are null). MANUAL: the fan stays as the last command set it;
+readings are still reported.
 
-## Command JSON (MQTT, then BLE write)
+The gateway forwards any JSON unchanged, and the IoT rule stores every field, so new fields need no AWS change.
+
+### Earlier formats (history, before the ventilation change)
+Irrigation design: {"id":"PLANT-01","soil":41,"water":72,"mode":"auto","pump":0,"soilMin":35,"doseSec":5}
+Milestone soil:    {"id":"PLANT-01","soil":41,"mode":"auto","pump":0,"led":1,"soilMin":35}
+Milestone temperature station (nice!nano v2 + DHT; the TA confirmed on Nov 20 that it counts):
+  {"id":"PLANT-01","temp":23.4,"hum":41.0,"mode":"auto","pump":0,"led":0,"tempMax":28.0}
+
+## Command JSON (MQTT, then BLE write): current
 {"cmd":"mode","mode":"auto"}        {"cmd":"mode","mode":"manual"}
-{"cmd":"pump","on":true,"sec":5}    {"cmd":"pump","on":false}
-{"cmd":"settings","soilMin":35,"doseSec":5}
-{"cmd":"settings","tempMax":28}     (temperature station, 0–60 °C)
+{"cmd":"fan","on":true}             {"cmd":"fan","on":false}
+{"cmd":"settings","tempMax":26,"humMax":60}    (either or both)
 
-Rules the station firmware follows (both kinds):
-- A pump command switches the station to MANUAL. {"cmd":"pump","on":true,"sec":N} runs the output
-  for N s (whole number 1–15; without sec: doseSec on a soil station, 5 s on a temperature station),
-  then turns it off and stays in manual. {"cmd":"pump","on":false} turns it off now and stays in manual.
-- {"cmd":"mode","mode":"manual"} turns the output off; nothing runs until a pump command.
-- {"cmd":"mode","mode":"auto"} turns the output off and gives control back to the sensor
-  (the soil station restarts from Watching).
-- On a temperature station the pump command drives the LED/fan output, and "pump" in telemetry mirrors it.
-- settings may carry only some fields; fields meant for the other kind of station are ignored.
-- Safety: the output never runs more than 15 s per run; soilMin 0–100, doseSec 1–15, tempMax 0–60.
-- A command with a missing or out-of-range field is ignored as a whole (the reason is printed on the
-  station's Serial Monitor). Every accepted command is answered with an immediate reading.
-- Settings live in RAM: after a reset the station starts in auto with the defaults from config.h.
+Rules the node firmware follows:
+- A fan command switches the node to MANUAL and sets the fan; there is no timer, it stays until
+  the next command.
+- {"cmd":"mode","mode":"manual"} keeps the fan as it is; {"cmd":"mode","mode":"auto"} applies the
+  rule again immediately.
+- settings: tempMax 0–50 (°C), humMax 0–100 (%); in AUTO the new thresholds apply at once.
+  Thresholds live on the node (defaults from station/config.h, lost on reset).
+- A command with a missing or out-of-range field, or an unknown cmd, is ignored as a whole (the
+  reason is printed on the node's Serial Monitor). Every accepted command is answered with an
+  immediate reading.
 
-## MQTT topics
+Earlier commands (history): {"cmd":"pump","on":true,"sec":5}, {"cmd":"pump","on":false},
+{"cmd":"settings","soilMin":35,"doseSec":5}. The current node firmware ignores them.
+
+## MQTT topics (unchanged)
 irrigation/{id}/telemetry    gateway → AWS IoT Core
 irrigation/{id}/command      AWS → gateway
