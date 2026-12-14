@@ -1,5 +1,9 @@
 // routes/devices.js: the logged-in user's room nodes (two-room smart ventilation):
-// their readings, fan thresholds and commands. IDs stay PLANT-xx (they predate the change).
+// their readings, thresholds and commands. IDs stay PLANT-xx (they predate the change).
+// The rooms differ in hardware (Room 1: temperature + humidity and a fan; Room 2: temperature only
+// and a servo vent), but the API treats them alike: readings are returned exactly as the node sent
+// them (including "out":"fan"|"vent" and "hum" only where it exists), and the website decides what
+// to show from those fields. Nothing here depends on which ID a node has.
 const router = require("express").Router();
 const auth = require("../middleware/auth");
 const Device = require("../models/device");
@@ -99,8 +103,10 @@ function buildCommand(body) {
     return { command: { cmd: "mode", mode: body.mode } };
   }
   if (body.cmd === "fan") {
-    // Turn the room's fan on or off. The NODE switches itself to manual when it gets a fan
-    // command (the API sends only this command), and holds that fan state until back-to-auto.
+    // Switch the room's output: fan on/off, or vent open/closed on a node whose output is a vent
+    // (the wire command is "fan" for both, so the node firmware and gateway share one format).
+    // The NODE switches itself to manual when it gets a fan command (the API sends only this
+    // command), and holds that state until back-to-auto.
     if (extraFields(body, ["cmd", "on"]).length) {
       return { error: "A fan command has only cmd and on" };
     }
@@ -140,17 +146,24 @@ router.post("/devices/:id/command", auth, async function (req, res) {
   }
 });
 
-// Allowed settings (the automatic fan thresholds) and their ranges.
-// In auto mode the node turns the fan on when the temperature reaches tempMax or the humidity reaches humMax.
+// Allowed settings (the automatic thresholds) and their ranges.
+// In auto mode the node switches its output on (fan on / vent open) when the temperature reaches
+// tempMax or, if it has a humidity sensor, the humidity reaches humMax.
 const SETTINGS = {
   tempMax: { min: 0, max: 50, error: "tempMax must be a number from 0 to 50 (°C)" },
   humMax: { min: 0, max: 100, error: "humMax must be a number from 0 to 100 (%)" },
 };
 const SETTING_NAMES = Object.keys(SETTINGS).join(", ");
 
-// PUT /api/devices/:id/settings  {"tempMax":26,"humMax":60} → 200
+// PUT /api/devices/:id/settings  {"tempMax":26,"humMax":60} or {"tempMax":26} → 200
 // Owner only. Saves the thresholds in MongoDB first (so they're never lost), then sends
 // {"cmd":"settings", ...only the fields given} to the node through AWS IoT.
+//
+// Either field alone is valid. That matters for a room with no humidity sensor: the dashboard
+// sends only tempMax for it, and because `changes` holds just the fields the client supplied,
+// the node gets {"cmd":"settings","tempMax":..} with no humMax (a node ignores a whole command
+// that has a field it can't accept). The stored humMax (schema default 60) is never published
+// on its own; it stays in the record unused and the website doesn't show it for such a room.
 router.put("/devices/:id/settings", auth, async function (req, res) {
   const device = await findOwnedDevice(req, res);
   if (!device) return;

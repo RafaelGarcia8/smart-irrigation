@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Smart Ventilation</title>
-  <meta name="description" content="Smart Ventilation: two rooms whose fans switch on automatically when they get too warm or humid, monitored and controlled from the web.">
+  <meta name="description" content="Smart Ventilation: two rooms that air themselves out automatically, one with a fan and one with a vent, monitored and controlled from the web.">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/pages.css">
   <script src="js/api.js"></script>
@@ -24,10 +24,10 @@
     <header>
       <h1>Smart Ventilation</h1>
       <p class="lead">Two rooms keep themselves comfortable and their air fresh, each with
-        its own small sensor node. When a room gets too warm or too humid its fan turns on,
-        and it turns off again once the room has recovered. This website shows each room's
-        latest readings and lets the owner change the limits or take over the fan by hand,
-        from a laptop or a phone.</p>
+        its own small sensor node. Room 1 runs a fan when it gets too warm or too humid;
+        Room 2 opens a vent when it gets too warm. Each switches back once the room has
+        recovered. This website shows each room's latest readings and lets the owner change
+        the limits or take over the fan or vent by hand, from a laptop or a phone.</p>
       <div class="actions">
         <a class="button" href="dashboard.html">Open the dashboard</a>
         <a class="button secondary" href="register.html">Create an account</a>
@@ -38,14 +38,15 @@
       <h2 id="value-heading">What it does and why it helps</h2>
       <ul>
         <li><strong>Comfortable rooms without thinking about it.</strong> Each room node
-          measures temperature and humidity and runs its fan only when a reading crosses the
+          measures its room and switches its fan or vent only when a reading crosses the
           owner's limit. The room is aired out when it needs it, and the fan isn't left
-          running when it doesn't.</li>
+          running (or the vent left open) when it doesn't.</li>
         <li><strong>Works without the website.</strong> The decision is made on the room node
-          itself, so it keeps controlling the fan even if Wi-Fi or the cloud is down.</li>
+          itself, so it keeps controlling the fan or vent even if Wi-Fi or the cloud is down.</li>
         <li><strong>See and control from anywhere.</strong> Log in to see each room's latest
-          temperature, humidity, mode, fan state and the time of its last update; change its
-          limits, switch to manual, or turn the fan on or off.</li>
+          temperature (and humidity in Room 1), its mode, whether the fan is on or the vent
+          is open, and the time of its last update; change its limits, switch to manual, or
+          switch the fan or vent yourself.</li>
         <li><strong>Ask about your rooms.</strong> The <a href="assistant.html">AI assistant</a>
           answers questions using your rooms' real readings.</li>
       </ul>
@@ -53,28 +54,32 @@
 
     <section aria-labelledby="hw-heading">
       <h2 id="hw-heading">Sensors and outputs</h2>
-      <p>The system has two room nodes. Each has its own device ID and includes it in every
-        reading it sends.</p>
+      <p>The system has two room nodes with different hardware. Each has its own device ID
+        and includes it in every reading it sends, along with what kind of output it drives,
+        so the website shows the right controls for each room.</p>
       <div class="grid three">
         <div class="panel">
-          <h3>Each room senses</h3>
+          <h3>Room 1 (<code>PLANT-01</code>)</h3>
           <ul>
-            <li>Temperature and humidity, with a DHT11 sensor</li>
+            <li>Senses temperature and humidity with a DHT11 sensor</li>
+            <li>Controls a DC motor fan, switched through a PN2222 transistor driver</li>
+            <li>A status LED</li>
           </ul>
         </div>
         <div class="panel">
-          <h3>Each room controls</h3>
+          <h3>Room 2 (<code>PLANT-02</code>)</h3>
           <ul>
-            <li>A fan (an LED can stand in for it)</li>
-            <li>A mode LED that shows whether the room is in automatic or manual mode</li>
+            <li>Senses temperature with a thermistor (no humidity sensor)</li>
+            <li>Controls a vent flap, opened and closed by an SG90 servo</li>
+            <li>A status LED</li>
           </ul>
         </div>
         <div class="panel">
           <h3>Boards</h3>
           <ul>
-            <li>Room nodes: nRF52840 microcontrollers with Bluetooth Low Energy</li>
-            <!-- TODO second node board: name the exact board used for the second room node -->
-            <li>Gateway: ESP32 with Wi-Fi and Bluetooth</li>
+            <li>Room nodes: nRF52840 Pro Micro boards (nice!nano-compatible) with
+              Bluetooth Low Energy</li>
+            <li>Gateway: ESP32-S3 with Wi-Fi and Bluetooth</li>
           </ul>
         </div>
       </div>
@@ -84,19 +89,24 @@
       <h2 id="auto-heading">What is controlled automatically</h2>
       <h3>Automatic mode (the default)</h3>
       <ul>
-        <li>The fan turns <strong>on</strong> when the temperature reaches the room's
-          <em>maximum temperature</em> (<code>tempMax</code>, default 26&nbsp;&deg;C) or the
-          humidity reaches its <em>maximum humidity</em> (<code>humMax</code>, default 60&nbsp;%).</li>
-        <li>It turns <strong>off</strong> again only once the readings have dropped a little
-          below those limits (hysteresis), so the fan doesn't flick on and off while a reading
-          hovers right at a limit.</li>
-        <li>The owner can change both limits for each room from the dashboard.</li>
+        <li><strong>Room 1:</strong> the fan turns <strong>on</strong> when the temperature
+          reaches the room's <em>maximum temperature</em> (<code>tempMax</code>, default
+          26&nbsp;&deg;C) or the humidity reaches its <em>maximum humidity</em>
+          (<code>humMax</code>, default 60&nbsp;%).</li>
+        <li><strong>Room 2:</strong> the vent <strong>opens</strong> when the temperature
+          reaches the room's <code>tempMax</code>. It has no humidity sensor, so temperature
+          is its only limit.</li>
+        <li>The fan turns <strong>off</strong>, or the vent <strong>closes</strong>, only once
+          the readings have dropped a little below the limits (hysteresis), so the output
+          doesn't flick on and off while a reading hovers right at a limit.</li>
+        <li>The owner can change each room's limits from the dashboard.</li>
       </ul>
       <h3>Manual mode</h3>
       <ul>
         <li>From the dashboard the owner can switch a room to manual and turn its fan on or
-          off. The fan stays as commanded, and the sensor rule is paused.</li>
-        <li><strong>Back to auto</strong> re-applies the temperature and humidity rule right away.</li>
+          off (Room 1) or open or close its vent (Room 2). The output stays as commanded, and
+          the sensor rule is paused.</li>
+        <li><strong>Back to auto</strong> re-applies the room's sensor rule right away.</li>
         <li>Every command goes only to the room node it names; the other room is not affected.
           The dashboard shows the state the node reports back, not an assumed one.</li>
         <li>Only the logged-in owner of a room node can change its settings or send it commands.</li>
@@ -107,8 +117,8 @@
       <h2 id="arch-heading">How the parts connect</h2>
       <p>Readings travel up from the room nodes to the website:</p>
       <ol class="flow" aria-label="Path of a reading from the room nodes to the browser">
-        <li><strong>Room nodes &times;2</strong><small>nRF52840, temperature and humidity</small></li>
-        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32</small></li>
+        <li><strong>Room nodes &times;2</strong><small>nRF52840; fan room and vent room</small></li>
+        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32-S3</small></li>
         <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>one telemetry topic per node</small></li>
         <li data-link="IoT rule"><strong>DynamoDB</strong><small>Readings table</small></li>
         <li data-link="query"><strong>Express app</strong><small>AWS Lambda + API Gateway, accounts in MongoDB Atlas</small></li>
@@ -117,8 +127,8 @@
       <div class="grid">
         <div class="panel">
           <h3>Readings (up)</h3>
-          <p>Each room node sends a JSON reading (its ID, temperature, humidity, mode and fan
-            state) over Bluetooth Low Energy at a regular interval and right after any change.
+          <p>Each room node sends a JSON reading (its ID, temperature, humidity if it
+            measures it, mode, and whether its fan is on or its vent is open) over Bluetooth Low Energy at a regular interval and right after any change.
             The gateway publishes it unchanged to that node's telemetry topic on AWS IoT Core
             over MQTT with TLS. An IoT rule stores every reading in DynamoDB, tagged with the
             node's ID and a timestamp. The Express app, running on Lambda behind API Gateway,
@@ -126,7 +136,7 @@
         </div>
         <div class="panel">
           <h3>Commands (down)</h3>
-          <p>When the owner changes a limit, the mode or the fan, the API checks the login,
+          <p>When the owner changes a limit, the mode, the fan or the vent, the API checks the login,
             that the node belongs to them, and that the command is valid. It then publishes the
             command to that node's command topic. The gateway subscribes to the command topics
             and writes each command over Bluetooth only to the one node named in the topic. The

@@ -18,8 +18,8 @@
   <main class="assistant">
     <h1>Ask about your rooms</h1>
     <p class="muted">
-      The assistant reads each room's latest temperature, humidity and fan readings and its fan limits, then asks Claude (Anthropic's AI model)
-      to answer from that data only. It only sees the last couple of minutes of readings, and it can't turn fans on or off: use the <a href="dashboard.html">dashboard</a> controls for that.
+      The assistant reads each room's latest readings (temperature, humidity where the room measures it, and whether its fan or vent is on) and its limits, then asks Claude (Anthropic's AI model)
+      to answer from that data only. It only sees the last couple of minutes of readings, and it can't switch a fan or vent: use the <a href="dashboard.html">dashboard</a> controls for that.
     </p>
 
     <section id="transcript" class="transcript" aria-live="polite" aria-label="Conversation">
@@ -28,14 +28,14 @@
 
     <div class="examples" aria-label="Example questions">
       <button type="button" class="example">Which room is warmer right now?</button>
-      <button type="button" class="example">Is the fan in Room 2 running, and why?</button>
+      <button type="button" class="example">Is the vent in Room 2 open, and why?</button>
       <button type="button" class="example">What was the temperature last month?</button>
     </div>
 
     <form id="askForm" class="ask" novalidate>
       <label for="question" class="visually-hidden">Your question</label>
       <input id="question" name="question" maxlength="500" autocomplete="off" required
-             placeholder="Ask about a room's temperature, humidity or fan…">
+             placeholder="Ask about a room's temperature, fan or vent…">
       <button type="submit" id="askBtn">Ask</button>
     </form>
     <p id="error" class="error" role="alert"></p>
