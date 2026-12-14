@@ -410,6 +410,16 @@ async function sendSettings(deviceId, values) {
       method: "PUT",
       body: JSON.stringify(values),
     });
+    // The API saves the settings in MongoDB, then publishes them to the station.
+    // published:false means they were saved but AWS IoT couldn't be reached, so nothing was sent
+    // and there is nothing for the station to confirm: show the API's warning instead of waiting.
+    if (reply && reply.published === false) {
+      setStatus(entry, "fail", reply.warning || "Settings saved, but the station couldn't be reached. Save them again when it's online.");
+      setBusy(entry, false);
+      return;
+    }
+    // The settings reply has no sentAt (only commands do), so `before` (just before the request)
+    // marks which readings are new enough to confirm the change.
     const what = "change the settings to " + Object.keys(values).map(function (k) {
       return k + " " + values[k];
     }).join(", ");
