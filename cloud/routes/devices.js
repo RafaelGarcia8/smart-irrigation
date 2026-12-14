@@ -1,15 +1,17 @@
-// routes/devices.js: the logged-in user's stations, their readings, settings and commands
+// routes/devices.js: the logged-in user's room nodes (two-room smart ventilation):
+// their readings, fan thresholds and commands. IDs stay PLANT-xx (they predate the change).
 const router = require("express").Router();
 const auth = require("../middleware/auth");
 const Device = require("../models/device");
 const Reading = require("../models/reading");
 const { publishCommand } = require("../lib/iot");
 
-const ID_PATTERN = /^PLANT-\d{2}$/;   // station IDs, same as the BLE names
+const ID_PATTERN = /^PLANT-\d{2}$/;   // node IDs, same as the BLE names
 
-// The settings fields a station stores, as plain JSON (what GET and PUT return)
+// The fields a room node returns, as plain JSON (what GET and PUT return).
+// Old documents may still hold soilMin/doseSec from the irrigation version; they're never returned.
 function deviceFields(d) {
-  return { deviceId: d.deviceId, name: d.name, soilMin: d.soilMin, doseSec: d.doseSec, tempMax: d.tempMax };
+  return { deviceId: d.deviceId, name: d.name, tempMax: d.tempMax, humMax: d.humMax };
 }
 
 // True if value is a JSON object (not null, not an array)
@@ -23,7 +25,7 @@ function extraFields(obj, allowed) {
 }
 
 // Finds :id for the logged-in owner. Sends 400 (bad ID) or 404 (missing or someone else's)
-// and returns null, so the route just returns. Another user's station looks the same as none.
+// and returns null, so the route just returns. Another user's node looks the same as none.
 async function findOwnedDevice(req, res) {
   if (!ID_PATTERN.test(req.params.id)) {
     res.status(400).json({ error: "Station IDs look like PLANT-01" });
@@ -36,8 +38,8 @@ async function findOwnedDevice(req, res) {
   return device;
 }
 
-// GET /api/devices → the logged-in user's stations, each with its newest reading.
-// If DynamoDB can't be reached, the station still comes back, with latest: null and a readingsError,
+// GET /api/devices → the logged-in user's room nodes, each with its newest reading.
+// If DynamoDB can't be reached, the node still comes back, with latest: null and a readingsError,
 // so the dashboard can say exactly what's wrong instead of failing completely.
 router.get("/devices", auth, async function (req, res) {
   const devices = await Device.find({ owner: req.username }).sort({ deviceId: 1 });
@@ -56,7 +58,7 @@ router.get("/devices", auth, async function (req, res) {
   res.json(result);
 });
 
-// POST /api/devices  { deviceId, name } → 201 with the new station
+// POST /api/devices  { deviceId, name } → 201 with the new node
 router.post("/devices", auth, async function (req, res) {
   const { deviceId, name } = req.body;
   if (!/^PLANT-\d{2}$/.test(deviceId || "")) {
@@ -69,7 +71,7 @@ router.post("/devices", auth, async function (req, res) {
   res.status(201).json(device);
 });
 
-// GET /api/devices/:id/readings?limit=1 → newest readings first, only for the station's owner
+// GET /api/devices/:id/readings?limit=1 → newest readings first, only for the node's owner
 router.get("/devices/:id/readings", auth, async function (req, res) {
   const device = await Device.findOne({ deviceId: req.params.id, owner: req.username });
   if (!device) {
@@ -79,15 +81,15 @@ router.get("/devices/:id/readings", auth, async function (req, res) {
   res.json(await Reading.latest(device.deviceId, limit));
 });
 
-// Checks a command body against the agreed command JSON (docs/interfaces.md) and builds a clean
-// copy with only the known fields, so nothing unexpected is ever forwarded to a station.
-// Returns { command } or { error }.
-function buildCommand(body, device) {
+// Checks a command body against the agreed command JSON and builds a clean copy with only the
+// known fields, so nothing unexpected is ever forwarded to a node. Returns { command } or { error }.
+function buildCommand(body) {
   if (!isObject(body)) {
     return { error: "Send a JSON command, for example {\"cmd\":\"mode\",\"mode\":\"auto\"}" };
   }
   if (body.cmd === "mode") {
-    // Switch between automatic (sensor) control and manual control; "auto" = back to auto
+    // Switch between automatic (sensor) control and manual control; "auto" = back to auto,
+    // and the node re-checks its thresholds at once
     if (extraFields(body, ["cmd", "mode"]).length) {
       return { error: "A mode command has only cmd and mode" };
     }
@@ -96,47 +98,40 @@ function buildCommand(body, device) {
     }
     return { command: { cmd: "mode", mode: body.mode } };
   }
-  if (body.cmd === "pump") {
-    // Run or stop the output. The station switches itself to manual on a pump command.
-    if (body.on === false) {
-      if (extraFields(body, ["cmd", "on"]).length) {
-        return { error: "A pump-off command has only cmd and on" };
-      }
-      return { command: { cmd: "pump", on: false } };
+  if (body.cmd === "fan") {
+    // Turn the room's fan on or off. The NODE switches itself to manual when it gets a fan
+    // command (the API sends only this command), and holds that fan state until back-to-auto.
+    if (extraFields(body, ["cmd", "on"]).length) {
+      return { error: "A fan command has only cmd and on" };
     }
-    if (body.on !== true) {
+    if (body.on !== true && body.on !== false) {
       return { error: "on must be true or false" };
     }
-    if (extraFields(body, ["cmd", "on", "sec"]).length) {
-      return { error: "A pump-on command has only cmd, on and sec" };
-    }
-    // sec is optional: the station's saved doseSec is used if it's left out
-    const sec = body.sec === undefined ? device.doseSec : body.sec;
-    if (!Number.isInteger(sec) || sec < 1 || sec > 15) {
-      return { error: "sec must be a whole number of seconds from 1 to 15" };
-    }
-    return { command: { cmd: "pump", on: true, sec: sec } };
+    return { command: { cmd: "fan", on: body.on } };
+  }
+  if (body.cmd === "pump") {
+    return { error: "There is no pump: the command is {\"cmd\":\"fan\",\"on\":true|false}" };
   }
   if (body.cmd === "settings") {
     return { error: "Change settings with PUT /api/devices/:id/settings" };
   }
-  return { error: "cmd must be \"mode\" or \"pump\"" };
+  return { error: "cmd must be \"mode\" or \"fan\"" };
 }
 
-// POST /api/devices/:id/command  {"cmd":"mode","mode":"manual"} → 202
+// POST /api/devices/:id/command  {"cmd":"fan","on":true} → 202
 // Owner only. 202 Accepted: AWS IoT took the command; the dashboard confirms it by polling
-// GET /api/devices until the station's own reading shows the new mode or output state.
+// GET /api/devices until the node's own reading shows the new mode or fan state.
 router.post("/devices/:id/command", auth, async function (req, res) {
   const device = await findOwnedDevice(req, res);
   if (!device) return;
 
-  const { command, error } = buildCommand(req.body, device);
+  const { command, error } = buildCommand(req.body);
   if (error) {
     return res.status(400).json({ error: error });
   }
 
   try {
-    // Publishes to irrigation/<id>/command, so only this station's gateway link receives it (lib/iot.js)
+    // Publishes to irrigation/<id>/command, so only this node's BLE link receives it (lib/iot.js)
     const topic = await publishCommand(device.deviceId, command);
     res.status(202).json({ deviceId: device.deviceId, command: command, topic: topic, sentAt: Date.now() });
   } catch (ex) {
@@ -145,42 +140,42 @@ router.post("/devices/:id/command", auth, async function (req, res) {
   }
 });
 
-// Allowed settings and their ranges. tempMax is for the temperature-station variant.
+// Allowed settings (the automatic fan thresholds) and their ranges.
+// In auto mode the node turns the fan on when the temperature reaches tempMax or the humidity reaches humMax.
 const SETTINGS = {
-  soilMin: { min: 0, max: 100, integer: true, error: "soilMin must be a whole number from 0 to 100" },
-  doseSec: { min: 1, max: 15, integer: true, error: "doseSec must be a whole number of seconds from 1 to 15" },
-  tempMax: { min: 0, max: 60, integer: false, error: "tempMax must be a number from 0 to 60 (°C)" },
+  tempMax: { min: 0, max: 50, error: "tempMax must be a number from 0 to 50 (°C)" },
+  humMax: { min: 0, max: 100, error: "humMax must be a number from 0 to 100 (%)" },
 };
+const SETTING_NAMES = Object.keys(SETTINGS).join(", ");
 
-// PUT /api/devices/:id/settings  {"soilMin":35,"doseSec":5} → 200
-// Owner only. Saves the settings in MongoDB first (so they're never lost), then sends
-// {"cmd":"settings", ...only the fields given} to the station through AWS IoT.
+// PUT /api/devices/:id/settings  {"tempMax":26,"humMax":60} → 200
+// Owner only. Saves the thresholds in MongoDB first (so they're never lost), then sends
+// {"cmd":"settings", ...only the fields given} to the node through AWS IoT.
 router.put("/devices/:id/settings", auth, async function (req, res) {
   const device = await findOwnedDevice(req, res);
   if (!device) return;
 
   const body = req.body;
   if (!isObject(body)) {
-    return res.status(400).json({ error: "Send a JSON object with soilMin, doseSec and/or tempMax" });
+    return res.status(400).json({ error: "Send a JSON object with tempMax and/or humMax" });
   }
   const extra = extraFields(body, Object.keys(SETTINGS));
   if (extra.length) {
-    return res.status(400).json({ error: "Unknown setting: " + extra.join(", ") + ". Allowed: soilMin, doseSec, tempMax" });
+    return res.status(400).json({ error: "Unknown setting: " + extra.join(", ") + ". Allowed: " + SETTING_NAMES });
   }
   const changes = {};
   for (const key of Object.keys(SETTINGS)) {
     if (body[key] === undefined) continue;
     const rule = SETTINGS[key];
     const value = body[key];
-    const ok = typeof value === "number" && Number.isFinite(value) &&
-      (!rule.integer || Number.isInteger(value)) && value >= rule.min && value <= rule.max;
+    const ok = typeof value === "number" && Number.isFinite(value) && value >= rule.min && value <= rule.max;
     if (!ok) {
       return res.status(400).json({ error: rule.error });
     }
     changes[key] = value;
   }
   if (!Object.keys(changes).length) {
-    return res.status(400).json({ error: "Send at least one of soilMin, doseSec, tempMax" });
+    return res.status(400).json({ error: "Send at least one of " + SETTING_NAMES });
   }
 
   device.set(changes);
@@ -192,7 +187,7 @@ router.put("/devices/:id/settings", auth, async function (req, res) {
   } catch (ex) {
     console.error("IoT publish failed for " + device.deviceId + ": " + (ex.name || "Error") + ": " + ex.message);
     result.published = false;
-    result.warning = "Settings saved, but the station couldn't be reached. Save them again when it's online.";
+    result.warning = "Settings saved, but the room node couldn't be reached. Save them again when it's online.";
   }
   res.json(result);
 });
