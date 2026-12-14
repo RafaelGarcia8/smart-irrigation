@@ -1,0 +1,101 @@
+/* public/css/pages.css: extra rules for the home and references pages, and a nicer nav.
+   Loaded after style.css. Mobile first (zyBooks 12.3–12.5): base rules are for phones,
+   the media queries add columns on tablets and desktops. The nav still works without
+   this file, because style.css already makes it a wrapping flex row. */
+
+/* ---------- Navigation (built by js/api.js) ---------- */
+nav .nav-link {
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+nav .nav-link[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.2);
+  font-weight: 600;
+}
+/* Phones: brand on its own row, links share the row below and wrap if needed */
+@media (max-width: 599px) {
+  nav .brand { flex: 1 0 100%; }
+  nav { gap: 4px 6px; padding: 10px 12px; }
+}
+
+/* ---------- Shared page layout ---------- */
+.lead { font-size: 1.1rem; }
+.page section { margin-top: 20px; }
+.page h2 { margin-top: 0; }
+.page h3 { font-size: 1rem; margin: 12px 0 4px; }
+.page ul { padding-left: 20px; margin: 4px 0; }
+.page li { margin: 2px 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.button {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--green);
+  color: var(--white);
+  text-decoration: none;
+}
+.button.secondary { background: var(--white); color: var(--green); border: 1px solid var(--green); }
+
+/* A grid of panels: one column on phones, two on tablets, three on desktops */
+.grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 992px) { .grid.three { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- System diagram on the home page ---------- */
+/* Boxes stack vertically with a down arrow between them on phones,
+   and sit in a row with right arrows on desktops. */
+.flow {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 28px;
+}
+.flow li {
+  position: relative;
+  background: var(--green-light);
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.flow li strong { display: block; }
+.flow li small { color: var(--muted); }
+.flow li + li::before {           /* arrow from the previous box */
+  content: "\2193";               /* down arrow */
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--green);
+  font-size: 1.2rem;
+}
+.flow li + li::after {            /* how the two boxes are linked */
+  content: attr(data-link);
+  position: absolute;
+  top: -24px;
+  left: calc(50% + 14px);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (min-width: 992px) {
+  .flow { flex-direction: row; gap: 36px; }
+  .flow li { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; }
+  .flow li + li::before { content: "\2192"; top: 50%; left: -26px; transform: translateY(-50%); }
+  .flow li + li::after { content: none; }
+}
+
+/* ---------- Team ---------- */
+.team .panel h3 { margin-top: 0; }
+
+/* ---------- References ---------- */
+.refs dt { font-weight: 600; margin-top: 10px; }
+.refs dd { margin: 2px 0 0 0; color: var(--muted); }
+.refs a { color: var(--green); }
+.page a { color: var(--green); }
+.page a.button { color: var(--white); }
+.page a.button.secondary { color: var(--green); }

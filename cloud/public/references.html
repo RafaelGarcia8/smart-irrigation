@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>References · Smart Irrigation</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <script src="js/api.js"></script>
+</head>
+<body>
+  <!-- js/api.js rebuilds this nav on every page; these links are the no-JavaScript fallback -->
+  <nav aria-label="Main">
+    <a class="brand" href="index.html">Smart Irrigation</a>
+    <a href="index.html">Home</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="assistant.html">Assistant</a>
+    <a href="references.html">References</a>
+    <a id="authLink" href="login.html">Log in</a>
+  </nav>
+
+  <main class="page">
+    <h1>References</h1>
+    <p class="lead">The libraries, services and other sources this project uses, and how AI
+      tools were used to build it.</p>
+
+    <div class="grid">
+      <section class="panel" aria-labelledby="web-heading">
+        <h2 id="web-heading">Web app and API (Node.js)</h2>
+        <dl class="refs">
+          <dt><a href="https://expressjs.com/">Express</a> 5</dt>
+          <dd>Web server: static pages, JSON bodies and the REST API routes.</dd>
+          <dt><a href="https://mongoosejs.com/">Mongoose</a></dt>
+          <dd>Schemas and queries for user accounts and stations in MongoDB.</dd>
+          <dt><a href="https://github.com/dcodeIO/bcrypt.js">bcryptjs</a></dt>
+          <dd>Hashes passwords before they are stored.</dd>
+          <dt><a href="https://github.com/hokaccha/node-jwt-simple">jwt-simple</a></dt>
+          <dd>Creates and checks the login token sent in the <code>X-Auth</code> header.</dd>
+          <dt><a href="https://github.com/dougmoscrop/serverless-http">serverless-http</a></dt>
+          <dd>Runs the Express app inside AWS Lambda.</dd>
+          <dt><a href="https://github.com/expressjs/morgan">morgan</a></dt>
+          <dd>Logs each HTTP request.</dd>
+          <dt><a href="https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/">AWS SDK for JavaScript v3</a></dt>
+          <dd><a href="https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/dynamodb/">DynamoDB client</a>
+            and <a href="https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-lib-dynamodb/">lib-dynamodb document client</a>
+            to read stored readings;
+            <a href="https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/iot-data-plane/">IoT Data Plane client</a>
+            to publish commands to a station's topic.</dd>
+          <dt><a href="https://docs.anthropic.com/en/api/client-sdks">Anthropic SDK</a> /
+            <a href="https://docs.anthropic.com/en/api/overview">Claude API</a></dt>
+          <dd>Answers questions in the device assistant (model <code>claude-opus-5-5</code>).</dd>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="cloud-heading">
+        <h2 id="cloud-heading">Cloud services</h2>
+        <dl class="refs">
+          <dt><a href="https://www.mongodb.com/atlas">MongoDB Atlas</a></dt>
+          <dd>Hosted database for accounts, stations and their settings.</dd>
+          <dt><a href="https://docs.aws.amazon.com/iot/latest/developerguide/what-is-aws-iot.html">AWS IoT Core</a></dt>
+          <dd>MQTT broker for the gateway (TLS with a device certificate) and the rule that stores readings.</dd>
+          <dt><a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html">Amazon DynamoDB</a></dt>
+          <dd>Stores every reading, keyed by station ID and time.</dd>
+          <dt><a href="https://docs.aws.amazon.com/lambda/latest/dg/welcome.html">AWS Lambda</a></dt>
+          <dd>Runs the Express app without a server to manage.</dd>
+          <dt><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html">Amazon API Gateway</a></dt>
+          <dd>Public HTTPS address that forwards requests to Lambda.</dd>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="fw-heading">
+        <h2 id="fw-heading">Firmware (Arduino)</h2>
+        <dl class="refs">
+          <dt><a href="https://github.com/espressif/arduino-esp32">Arduino core for ESP32 by Espressif</a> 3.3.13</dt>
+          <dd>Gateway board support, including <code>WiFi</code> and <code>WiFiClientSecure</code> (TLS).</dd>
+          <dt><a href="https://github.com/adafruit/Adafruit_nRF52_Arduino">Adafruit nRF52 core</a></dt>
+          <dd>Station board support and its Bluefruit BLE library (<code>bluefruit.h</code>).</dd>
+          <dt><a href="https://github.com/Seeed-Studio/Adafruit_nRF52_Arduino">Seeed nRF52 boards</a></dt>
+          <dd>Board support for the Seeed XIAO nRF52840 version of the station.</dd>
+          <dt><a href="https://github.com/h2zero/NimBLE-Arduino">NimBLE-Arduino</a></dt>
+          <dd>Bluetooth Low Energy client on the gateway (connects to both stations).</dd>
+          <dt><a href="https://github.com/knolleary/pubsubclient">PubSubClient</a></dt>
+          <dd>MQTT client on the gateway.</dd>
+          <dt><a href="https://arduinojson.org/">ArduinoJson</a></dt>
+          <dd>Builds and parses the JSON readings and commands.</dd>
+          <dt><a href="https://github.com/adafruit/DHT-sensor-library">Adafruit DHT sensor library</a></dt>
+          <dd>Reads the DHT temperature/humidity sensor.</dd>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="text-heading">
+        <h2 id="text-heading">Course text and tools</h2>
+        <dl class="refs">
+          <dt><a href="https://www.zybooks.com/">zyBooks</a>: ECE 413/513 Web Programming and the Internet of Things (Fall 2026)</dt>
+          <dd>HTML, CSS, JavaScript, fetch/Ajax, Express, MongoDB/Mongoose, REST, token
+            authentication, password hashing and responsive design patterns used throughout
+            the website and API.</dd>
+          <dt><a href="https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile">nRF Connect for Mobile</a></dt>
+          <dd>Phone app used to test each station's Bluetooth service.</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="ai-heading">
+      <h2 id="ai-heading">How AI tools were used</h2>
+      <h3>Building the project</h3>
+      <ul>
+        <li><strong>Claude</strong> (Anthropic), used through <strong>Claude Code</strong>, helped
+          design the system and write and review the station and gateway firmware, the REST
+          API, the website code and the documentation.</li>
+        <li>The team tested the firmware on the real hardware, checked the cloud pieces end to
+          end, and reviewed every change before it was merged.</li>
+      </ul>
+      <h3>The device assistant in the app</h3>
+      <ul>
+        <li>The <a href="assistant.html">assistant</a> uses the Claude API with the model
+          <code>claude-opus-5-5</code>.</li>
+        <li>Before each question, the server fetches the logged-in user's stations, their
+          settings and their latest readings and device states, and puts that data in the
+          prompt. Claude is told to name the station it is talking about, to answer only from
+          that data, and to say so when the data doesn't support an answer.</li>
+        <li>The assistant is read-only: it cannot change settings or send commands. Those go
+          through the normal, logged-in dashboard controls.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

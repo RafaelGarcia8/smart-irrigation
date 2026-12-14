@@ -4,40 +4,181 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Smart Irrigation</title>
+  <meta name="description" content="Smart Irrigation: two plant stations that water their plants automatically, monitored and controlled from the web.">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pages.css">
   <script src="js/api.js"></script>
 </head>
 <body>
-  <nav>
+  <!-- js/api.js rebuilds this nav on every page; these links are the no-JavaScript fallback -->
+  <nav aria-label="Main">
     <a class="brand" href="index.html">Smart Irrigation</a>
+    <a href="index.html">Home</a>
     <a href="dashboard.html">Dashboard</a>
+    <a href="assistant.html">Assistant</a>
+    <a href="references.html">References</a>
     <a id="authLink" href="login.html">Log in</a>
   </nav>
-  <main>
-    <h1>Smart Irrigation</h1>
-    <p>Plant stations measure how dry the soil is and water the plant when it needs it.
-       From this site you can see each plant's soil moisture, how much water is left, and
-       water it yourself.</p>
-    <p><a href="register.html">Create an account</a> or <a href="login.html">log in</a> to see your stations.</p>
 
-    <section class="panel">
-      <h2>How it works</h2>
+  <main class="page">
+    <header>
+      <h1>Smart Irrigation</h1>
+      <p class="lead">Two plant stations watch their plants and water them on their own.
+        This website shows each station's latest readings and lets the owner change its
+        settings or take over by hand, from a laptop or a phone.</p>
+      <div class="actions">
+        <a class="button" href="dashboard.html">Open the dashboard</a>
+        <a class="button secondary" href="register.html">Create an account</a>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="value-heading">
+      <h2 id="value-heading">What it does and why it helps</h2>
       <ul>
-        <li>Each plant station (nRF52840) reads a soil moisture sensor every 5 seconds and turns on an LED when the soil is dry.</li>
-        <li>It sends each reading over Bluetooth Low Energy to an ESP32-S3 gateway.</li>
-        <li>The gateway publishes the reading to AWS IoT Core over MQTT with TLS, and an IoT rule stores it in DynamoDB.</li>
-        <li>This website reads the stored readings and shows them on your dashboard.</li>
+        <li><strong>Waters only when needed.</strong> Each station measures its plant and
+          runs its output only when the reading crosses the owner's limit, so plants are
+          neither forgotten nor overwatered.</li>
+        <li><strong>Works without the website.</strong> The decision is made on the station
+          itself, so it keeps caring for the plant even if Wi-Fi or the cloud is down.</li>
+        <li><strong>See and control from anywhere.</strong> Log in to see every station's
+          latest reading, mode, output state and the time of its last update; change its
+          limits, switch to manual, or run the output once.</li>
+        <li><strong>Ask about your plants.</strong> The <a href="assistant.html">AI assistant</a>
+          answers questions using your stations' real readings.</li>
       </ul>
     </section>
 
-    <section class="panel" style="margin-top:16px">
-      <h2>Team</h2>
+    <section aria-labelledby="hw-heading">
+      <h2 id="hw-heading">Sensors and outputs</h2>
+      <p>The system has two stations, <code>PLANT-01</code> and <code>PLANT-02</code>, each with
+        its own device ID that it includes in every reading it sends.</p>
+      <!-- TODO hardware list: replace the generic parts below with the final per-station
+           parts once the hardware list is confirmed (e.g. "DHT22 temperature/humidity
+           sensor", "capacitive soil moisture sensor v1.2", "HC-SR04P water level",
+           "3-5 V pump via IRLB8721 MOSFET", "blue LED", "red LED"). -->
+      <div class="grid">
+        <div class="panel">
+          <h3>Each station senses</h3>
+          <ul>
+            <li>A soil moisture sensor or a temperature/humidity sensor
+              (<!-- TODO hardware list: exact sensor model -->see the final parts list)</li>
+            <li>Optionally the water left in the reservoir</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Each station controls</h3>
+          <ul>
+            <li>A small water pump or an LED/actuator
+              (<!-- TODO hardware list: exact output parts -->see the final parts list)</li>
+            <li>Status LEDs (for example "watering" and "water low")</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Boards</h3>
+          <ul>
+            <li>Stations: nRF52840 microcontrollers with Bluetooth Low Energy</li>
+            <li>Gateway: ESP32-S3 with Wi-Fi and Bluetooth</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="auto-heading">
+      <h2 id="auto-heading">What is controlled automatically</h2>
+      <h3>Automatic mode (the default)</h3>
       <ul>
-        <li><strong>Rafael</strong>: station and gateway firmware, AWS setup, API and website</li>
-        <li><strong>Evan</strong>: AWS account</li>
-        <li><strong>Peter</strong>: hardware</li>
+        <li><strong>Soil station:</strong> when soil moisture drops below the owner's
+          <em>soil minimum</em> (<code>soilMin</code>) and the reservoir isn't low, the pump
+          runs for the <em>dose time</em> (<code>doseSec</code>), then stays off for a soak
+          period so the water can spread before the soil is measured again.</li>
+        <li><strong>Temperature station:</strong> when the temperature rises above the
+          owner's <em>maximum</em> (<code>tempMax</code>), the LED/actuator turns on; it turns
+          off again when the temperature falls back below it.</li>
+      </ul>
+      <h3>Manual mode</h3>
+      <ul>
+        <li>From the dashboard the owner can switch a station to manual and turn its output
+          on (for a set number of seconds) or off. Sensor control is paused.</li>
+        <li><strong>Back to auto</strong> hands control back to the sensor rule.</li>
+        <li>Every command goes only to the station it names; the other station is not affected.
+          The dashboard shows the state the station reports back, not an assumed one.</li>
+      </ul>
+      <h3>Safety limits (in the station firmware, in both modes)</h3>
+      <ul>
+        <li>The pump never runs when the reservoir is low (or the level can't be read), and a
+          red LED shows it.</li>
+        <li>A single run lasts at most 15 seconds; the dose time is limited to 1–15 s and the
+          soil minimum to 0–100 %.</li>
+        <li>Only the logged-in owner of a station can change its settings or send it commands.</li>
       </ul>
     </section>
+
+    <section aria-labelledby="arch-heading">
+      <h2 id="arch-heading">How the parts connect</h2>
+      <p>Readings travel up from the stations to the website:</p>
+      <ol class="flow" aria-label="Path of a reading from the stations to the browser">
+        <li><strong>Stations &times;2</strong><small>nRF52840, read sensors every 5 s</small></li>
+        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32-S3</small></li>
+        <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>topic irrigation/&lt;id&gt;/telemetry</small></li>
+        <li data-link="IoT rule"><strong>DynamoDB</strong><small>Readings table</small></li>
+        <li data-link="query"><strong>Express app</strong><small>AWS Lambda + API Gateway, accounts in MongoDB Atlas</small></li>
+        <li data-link="HTTPS + JSON"><strong>Browser</strong><small>this website</small></li>
+      </ol>
+      <div class="grid">
+        <div class="panel">
+          <h3>Readings (up)</h3>
+          <p>Each station sends a JSON reading (its ID, sensor values, mode and output state)
+            over Bluetooth Low Energy every 5 seconds and right after any change. The gateway
+            publishes it unchanged to <code>irrigation/&lt;id&gt;/telemetry</code> on AWS IoT
+            Core over MQTT with TLS. An IoT rule stores every reading in DynamoDB, tagged with
+            the station's ID and a timestamp. The Express app (running on Lambda behind API
+            Gateway) reads the newest readings and sends them to the dashboard.</p>
+        </div>
+        <div class="panel">
+          <h3>Commands (down)</h3>
+          <p>When the owner changes a setting or the mode, the API checks the login, that the
+            station belongs to them, and that the command is valid, then publishes it to
+            <code>irrigation/&lt;id&gt;/command</code>. The gateway, subscribed to those topics,
+            writes the command over Bluetooth only to the one station named in the topic. The
+            station applies it and immediately reports its new state, which is what the
+            dashboard then shows.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="team" aria-labelledby="team-heading">
+      <h2 id="team-heading">Team</h2>
+      <div class="grid three">
+        <div class="panel">
+          <h3>Rafael</h3>
+          <ul>
+            <li>Station and gateway firmware</li>
+            <li>AWS setup scripts</li>
+            <li>REST API and website</li>
+            <li>Documentation</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Evan</h3>
+          <ul>
+            <li>AWS account owner</li>
+            <li>Cloud deployment (IoT Core, DynamoDB, Lambda, API Gateway)</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Peter</h3>
+          <ul>
+            <li>Hardware: boards, sensors and wiring</li>
+            <li>Built and debugged the milestone station</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="muted">
+      <p>ECE 413/513 Web Programming and the Internet of Things, Fall 2026.
+        <a href="references.html">References and AI use</a>.</p>
+    </footer>
   </main>
 </body>
 </html>
