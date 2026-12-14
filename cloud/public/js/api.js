@@ -52,7 +52,7 @@ function buildNav() {
   const current = location.pathname.split("/").pop() || "index.html";
 
   nav.textContent = "";             // drop whatever links the HTML had
-  nav.appendChild(makeLink("index.html", "Smart Irrigation", "brand"));
+  nav.appendChild(makeLink("index.html", "Smart Ventilation", "brand"));
 
   const links = [...NAV_LINKS, { href: "login.html", text: "Log in", id: "authLink" }];
   for (const item of links) {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smart Irrigation</title>
-  <meta name="description" content="Smart Irrigation: two plant stations that water their plants automatically, monitored and controlled from the web.">
+  <title>Smart Ventilation</title>
+  <meta name="description" content="Smart Ventilation: two rooms whose fans switch on automatically when they get too warm or humid, monitored and controlled from the web.">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/pages.css">
   <script src="js/api.js"></script>
@@ -12,7 +12,7 @@
 <body>
   <!-- js/api.js rebuilds this nav on every page; these links are the no-JavaScript fallback -->
   <nav aria-label="Main">
-    <a class="brand" href="index.html">Smart Irrigation</a>
+    <a class="brand" href="index.html">Smart Ventilation</a>
     <a href="index.html">Home</a>
     <a href="dashboard.html">Dashboard</a>
     <a href="assistant.html">Assistant</a>
@@ -22,10 +22,12 @@
 
   <main class="page">
     <header>
-      <h1>Smart Irrigation</h1>
-      <p class="lead">Two plant stations watch their plants and water them on their own.
-        This website shows each station's latest readings and lets the owner change its
-        settings or take over by hand, from a laptop or a phone.</p>
+      <h1>Smart Ventilation</h1>
+      <p class="lead">Two rooms keep themselves comfortable and their air fresh, each with
+        its own small sensor node. When a room gets too warm or too humid its fan turns on,
+        and it turns off again once the room has recovered. This website shows each room's
+        latest readings and lets the owner change the limits or take over the fan by hand,
+        from a laptop or a phone.</p>
       <div class="actions">
         <a class="button" href="dashboard.html">Open the dashboard</a>
         <a class="button secondary" href="register.html">Create an account</a>
@@ -35,49 +37,44 @@
     <section class="panel" aria-labelledby="value-heading">
       <h2 id="value-heading">What it does and why it helps</h2>
       <ul>
-        <li><strong>Waters only when needed.</strong> Each station measures its plant and
-          runs its output only when the reading crosses the owner's limit, so plants are
-          neither forgotten nor overwatered.</li>
-        <li><strong>Works without the website.</strong> The decision is made on the station
-          itself, so it keeps caring for the plant even if Wi-Fi or the cloud is down.</li>
-        <li><strong>See and control from anywhere.</strong> Log in to see every station's
-          latest reading, mode, output state and the time of its last update; change its
-          limits, switch to manual, or run the output once.</li>
-        <li><strong>Ask about your plants.</strong> The <a href="assistant.html">AI assistant</a>
-          answers questions using your stations' real readings.</li>
+        <li><strong>Comfortable rooms without thinking about it.</strong> Each room node
+          measures temperature and humidity and runs its fan only when a reading crosses the
+          owner's limit. The room is aired out when it needs it, and the fan isn't left
+          running when it doesn't.</li>
+        <li><strong>Works without the website.</strong> The decision is made on the room node
+          itself, so it keeps controlling the fan even if Wi-Fi or the cloud is down.</li>
+        <li><strong>See and control from anywhere.</strong> Log in to see each room's latest
+          temperature, humidity, mode, fan state and the time of its last update; change its
+          limits, switch to manual, or turn the fan on or off.</li>
+        <li><strong>Ask about your rooms.</strong> The <a href="assistant.html">AI assistant</a>
+          answers questions using your rooms' real readings.</li>
       </ul>
     </section>
 
     <section aria-labelledby="hw-heading">
       <h2 id="hw-heading">Sensors and outputs</h2>
-      <p>The system has two stations, <code>PLANT-01</code> and <code>PLANT-02</code>, each with
-        its own device ID that it includes in every reading it sends.</p>
-      <!-- TODO hardware list: replace the generic parts below with the final per-station
-           parts once the hardware list is confirmed (e.g. "DHT22 temperature/humidity
-           sensor", "capacitive soil moisture sensor v1.2", "HC-SR04P water level",
-           "3-5 V pump via IRLB8721 MOSFET", "blue LED", "red LED"). -->
-      <div class="grid">
+      <p>The system has two room nodes. Each has its own device ID and includes it in every
+        reading it sends.</p>
+      <div class="grid three">
         <div class="panel">
-          <h3>Each station senses</h3>
+          <h3>Each room senses</h3>
           <ul>
-            <li>A soil moisture sensor or a temperature/humidity sensor
-              (<!-- TODO hardware list: exact sensor model -->see the final parts list)</li>
-            <li>Optionally the water left in the reservoir</li>
+            <li>Temperature and humidity, with a DHT11 sensor</li>
           </ul>
         </div>
         <div class="panel">
-          <h3>Each station controls</h3>
+          <h3>Each room controls</h3>
           <ul>
-            <li>A small water pump or an LED/actuator
-              (<!-- TODO hardware list: exact output parts -->see the final parts list)</li>
-            <li>Status LEDs (for example "watering" and "water low")</li>
+            <li>A fan (an LED can stand in for it)</li>
+            <li>A mode LED that shows whether the room is in automatic or manual mode</li>
           </ul>
         </div>
         <div class="panel">
           <h3>Boards</h3>
           <ul>
-            <li>Stations: nRF52840 microcontrollers with Bluetooth Low Energy</li>
-            <li>Gateway: ESP32-S3 with Wi-Fi and Bluetooth</li>
+            <li>Room nodes: nRF52840 microcontrollers with Bluetooth Low Energy</li>
+            <!-- TODO second node board: name the exact board used for the second room node -->
+            <li>Gateway: ESP32 with Wi-Fi and Bluetooth</li>
           </ul>
         </div>
       </div>
@@ -87,39 +84,32 @@
       <h2 id="auto-heading">What is controlled automatically</h2>
       <h3>Automatic mode (the default)</h3>
       <ul>
-        <li><strong>Soil station:</strong> when soil moisture drops below the owner's
-          <em>soil minimum</em> (<code>soilMin</code>) and the reservoir isn't low, the pump
-          runs for the <em>dose time</em> (<code>doseSec</code>), then stays off for a soak
-          period so the water can spread before the soil is measured again.</li>
-        <li><strong>Temperature station:</strong> when the temperature rises above the
-          owner's <em>maximum</em> (<code>tempMax</code>), the LED/actuator turns on; it turns
-          off again when the temperature falls back below it.</li>
+        <li>The fan turns <strong>on</strong> when the temperature reaches the room's
+          <em>maximum temperature</em> (<code>tempMax</code>, default 26&nbsp;&deg;C) or the
+          humidity reaches its <em>maximum humidity</em> (<code>humMax</code>, default 60&nbsp;%).</li>
+        <li>It turns <strong>off</strong> again only once the readings have dropped a little
+          below those limits (hysteresis), so the fan doesn't flick on and off while a reading
+          hovers right at a limit.</li>
+        <li>The owner can change both limits for each room from the dashboard.</li>
       </ul>
       <h3>Manual mode</h3>
       <ul>
-        <li>From the dashboard the owner can switch a station to manual and turn its output
-          on (for a set number of seconds) or off. Sensor control is paused.</li>
-        <li><strong>Back to auto</strong> hands control back to the sensor rule.</li>
-        <li>Every command goes only to the station it names; the other station is not affected.
-          The dashboard shows the state the station reports back, not an assumed one.</li>
-      </ul>
-      <h3>Safety limits (in the station firmware, in both modes)</h3>
-      <ul>
-        <li>The pump never runs when the reservoir is low (or the level can't be read), and a
-          red LED shows it.</li>
-        <li>A single run lasts at most 15 seconds; the dose time is limited to 1–15 s and the
-          soil minimum to 0–100 %.</li>
-        <li>Only the logged-in owner of a station can change its settings or send it commands.</li>
+        <li>From the dashboard the owner can switch a room to manual and turn its fan on or
+          off. The fan stays as commanded, and the sensor rule is paused.</li>
+        <li><strong>Back to auto</strong> re-applies the temperature and humidity rule right away.</li>
+        <li>Every command goes only to the room node it names; the other room is not affected.
+          The dashboard shows the state the node reports back, not an assumed one.</li>
+        <li>Only the logged-in owner of a room node can change its settings or send it commands.</li>
       </ul>
     </section>
 
     <section aria-labelledby="arch-heading">
       <h2 id="arch-heading">How the parts connect</h2>
-      <p>Readings travel up from the stations to the website:</p>
-      <ol class="flow" aria-label="Path of a reading from the stations to the browser">
-        <li><strong>Stations &times;2</strong><small>nRF52840, read sensors every 5 s</small></li>
-        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32-S3</small></li>
-        <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>topic irrigation/&lt;id&gt;/telemetry</small></li>
+      <p>Readings travel up from the room nodes to the website:</p>
+      <ol class="flow" aria-label="Path of a reading from the room nodes to the browser">
+        <li><strong>Room nodes &times;2</strong><small>nRF52840, temperature and humidity</small></li>
+        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32</small></li>
+        <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>one telemetry topic per node</small></li>
         <li data-link="IoT rule"><strong>DynamoDB</strong><small>Readings table</small></li>
         <li data-link="query"><strong>Express app</strong><small>AWS Lambda + API Gateway, accounts in MongoDB Atlas</small></li>
         <li data-link="HTTPS + JSON"><strong>Browser</strong><small>this website</small></li>
@@ -127,23 +117,27 @@
       <div class="grid">
         <div class="panel">
           <h3>Readings (up)</h3>
-          <p>Each station sends a JSON reading (its ID, sensor values, mode and output state)
-            over Bluetooth Low Energy every 5 seconds and right after any change. The gateway
-            publishes it unchanged to <code>irrigation/&lt;id&gt;/telemetry</code> on AWS IoT
-            Core over MQTT with TLS. An IoT rule stores every reading in DynamoDB, tagged with
-            the station's ID and a timestamp. The Express app (running on Lambda behind API
-            Gateway) reads the newest readings and sends them to the dashboard.</p>
+          <p>Each room node sends a JSON reading (its ID, temperature, humidity, mode and fan
+            state) over Bluetooth Low Energy at a regular interval and right after any change.
+            The gateway publishes it unchanged to that node's telemetry topic on AWS IoT Core
+            over MQTT with TLS. An IoT rule stores every reading in DynamoDB, tagged with the
+            node's ID and a timestamp. The Express app, running on Lambda behind API Gateway,
+            reads the newest readings and sends them to the dashboard.</p>
         </div>
         <div class="panel">
           <h3>Commands (down)</h3>
-          <p>When the owner changes a setting or the mode, the API checks the login, that the
-            station belongs to them, and that the command is valid, then publishes it to
-            <code>irrigation/&lt;id&gt;/command</code>. The gateway, subscribed to those topics,
-            writes the command over Bluetooth only to the one station named in the topic. The
-            station applies it and immediately reports its new state, which is what the
-            dashboard then shows.</p>
+          <p>When the owner changes a limit, the mode or the fan, the API checks the login,
+            that the node belongs to them, and that the command is valid. It then publishes the
+            command to that node's command topic. The gateway subscribes to the command topics
+            and writes each command over Bluetooth only to the one node named in the topic. The
+            node applies it and immediately reports its new state, which is what the dashboard
+            then shows.</p>
         </div>
       </div>
+      <p class="muted"><small>The device IDs (<code>PLANT-01</code>, <code>PLANT-02</code>) and
+        MQTT topics (<code>irrigation/&lt;id&gt;/telemetry</code>,
+        <code>irrigation/&lt;id&gt;/command</code>) predate the change of application; they
+        were kept because the AWS setup that uses them is already live.</small></p>
     </section>
 
     <section class="team" aria-labelledby="team-heading">
