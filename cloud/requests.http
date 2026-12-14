@@ -38,3 +38,83 @@ POST {{api}}/auth
 Content-Type: application/json
 
 {"username":"demo","password":"wrong"}
+
+### List stations (each has soilMin, doseSec, tempMax and latest or readingsError)
+GET {{api}}/devices
+X-Auth: {{token}}
+
+### Command: manual mode (202; needs IOT_ENDPOINT and AWS credentials, else 502)
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"mode","mode":"manual"}
+
+### Command: run the pump/output for 5 s (leave out sec to use the station's doseSec)
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"pump","on":true,"sec":5}
+
+### Command: stop the pump/output
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"pump","on":false}
+
+### Command: back to automatic control
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"mode","mode":"auto"}
+
+### Bad command: sec out of range, must be 400
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"pump","on":true,"sec":60}
+
+### Settings through the command endpoint: must be 400 (use PUT .../settings)
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"settings","soilMin":35}
+
+### Command to a station you don't own (or that doesn't exist): must be 404
+POST {{api}}/devices/PLANT-99/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"mode","mode":"auto"}
+
+### Command without a token: must be 401
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+
+{"cmd":"mode","mode":"auto"}
+
+### Settings: soil station (200; "published": false with a warning if AWS IoT can't be reached)
+PUT {{api}}/devices/PLANT-01/settings
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"soilMin":40,"doseSec":6}
+
+### Settings: temperature station
+PUT {{api}}/devices/PLANT-01/settings
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"tempMax":30.5}
+
+### Bad settings: unknown field, must be 400
+PUT {{api}}/devices/PLANT-01/settings
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"name":"Basil","soilMin":40}
