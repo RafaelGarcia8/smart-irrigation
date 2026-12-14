@@ -46,7 +46,8 @@ X-Auth: {{token}}
 
 {"deviceId":"PLANT-02","name":"Room 2"}
 
-### List rooms (each has tempMax, humMax and latest or readingsError)
+### List rooms (each has tempMax, humMax and latest or readingsError).
+### Room 1's latest has "out":"fan" and hum; Room 2's has "out":"vent" and no hum/humMax.
 GET {{api}}/devices
 X-Auth: {{token}}
 
@@ -78,12 +79,27 @@ X-Auth: {{token}}
 
 {"cmd":"mode","mode":"auto"}
 
-### Command: fan on in Room 2 only (Room 1 must not change)
+### Command: open the vent in Room 2 only (Room 1 must not change).
+### Same "fan" command: Room 2's output is a vent, so on:true opens it.
 POST {{api}}/devices/PLANT-02/command
 Content-Type: application/json
 X-Auth: {{token}}
 
 {"cmd":"fan","on":true}
+
+### Command: close the vent in Room 2
+POST {{api}}/devices/PLANT-02/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"fan","on":false}
+
+### Command: Room 2 back to automatic control
+POST {{api}}/devices/PLANT-02/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"mode","mode":"auto"}
 
 ### Old pump command: must be 400 (the command is fan)
 POST {{api}}/devices/PLANT-01/command
@@ -119,19 +135,34 @@ Content-Type: application/json
 
 {"cmd":"mode","mode":"auto"}
 
-### Settings: both thresholds (200; "published": false with a warning if AWS IoT can't be reached)
+### Settings, Room 1 (temperature + humidity): both thresholds
+### (200; "published": false with a warning if AWS IoT can't be reached)
 PUT {{api}}/devices/PLANT-01/settings
 Content-Type: application/json
 X-Auth: {{token}}
 
 {"tempMax":27.5,"humMax":65}
 
-### Settings: lower Room 2's temperature threshold so its fan turns on
+### Settings, Room 2 (temperature only): tempMax alone, lowered so its vent opens.
+### Only {"cmd":"settings","tempMax":20} is published; no humMax is sent to this node.
 PUT {{api}}/devices/PLANT-02/settings
 Content-Type: application/json
 X-Auth: {{token}}
 
 {"tempMax":20}
+
+### Settings without a token: must be 401
+PUT {{api}}/devices/PLANT-02/settings
+Content-Type: application/json
+
+{"tempMax":20}
+
+### Bad settings: empty body, must be 400
+PUT {{api}}/devices/PLANT-02/settings
+Content-Type: application/json
+X-Auth: {{token}}
+
+{}
 
 ### Bad settings: out of range, must be 400
 PUT {{api}}/devices/PLANT-01/settings

@@ -1,7 +1,16 @@
 # API documentation
 
 The Express app in `cloud/` serves the web pages and a JSON API under `/api`.
-The application is **two-room smart ventilation**: each room has a node that measures temperature and humidity and runs a fan automatically, and the website shows and controls each room.
+The application is **two-room smart ventilation**: each room has a node that measures the room and switches its output automatically, and the website shows and controls each room.
+
+**The two rooms have different hardware.** The API and website never look at the node ID to tell them apart; they follow what each node reports in its readings (see [Reading](#reading)):
+
+| Room | Node | Sensor | Output | In its readings |
+|---|---|---|---|---|
+| Room 1 | `PLANT-01` | DHT11: temperature and humidity | DC fan | `"out":"fan"`, `temp`, `hum`, `tempMax`, `humMax` |
+| Room 2 | `PLANT-02` | Thermistor: temperature only | Servo vent flap | `"out":"vent"`, `temp`, `tempMax`; **no** `hum`, **no** `humMax` |
+
+On the wire the output is always called `fan`: `"fan":1` in a reading means the output is active (fan running, or vent open), and `{"cmd":"fan","on":true}` switches it on (starts the fan, or opens the vent). A reading with no `out` field (stored before the field existed) is treated as a fan.
 Accounts and room nodes are stored in MongoDB Atlas (Mongoose). Sensor readings are stored in DynamoDB by the AWS IoT rule; the API only reads them.
 Commands and settings go to a node by publishing to its AWS IoT topic `irrigation/<id>/command` (`cloud/lib/iot.js`).
 
@@ -21,8 +30,8 @@ Commands and settings go to a node by publishing to its AWS IoT topic `irrigatio
 | GET | `/api/devices` | yes | The user's room nodes, each with its newest reading | 200 |
 | POST | `/api/devices` | yes | Register a room node | 201 |
 | GET | `/api/devices/:id/readings` | yes | A node's newest readings | 200 |
-| POST | `/api/devices/:id/command` | yes | Switch auto/manual or turn the fan on/off | 202 |
-| PUT | `/api/devices/:id/settings` | yes | Change the fan thresholds `tempMax`, `humMax` and send them to the node | 200 |
+| POST | `/api/devices/:id/command` | yes | Switch auto/manual, or turn the fan on/off (Room 2: open/close the vent) | 202 |
+| PUT | `/api/devices/:id/settings` | yes | Change the thresholds (`tempMax`, and `humMax` for a room with a humidity sensor) and send them to the node | 200 |
 | POST | `/api/assistant` | yes | Ask the AI device assistant about your rooms (read-only) | 200 |
 
 ## Conventions
@@ -125,19 +134,38 @@ The logged-in user's room nodes sorted by ID, each with its newest reading from 
       "hum": 55,
       "mode": "auto",
       "fan": 0,
+      "out": "fan",
       "tempMax": 26,
       "humMax": 60
+    }
+  },
+  {
+    "deviceId": "PLANT-02",
+    "name": "Room 2",
+    "tempMax": 26,
+    "humMax": 60,
+    "latest": {
+      "deviceId": "PLANT-02",
+      "ts": 1797231252000,
+      "id": "PLANT-02",
+      "temp": 23.7,
+      "mode": "auto",
+      "fan": 1,
+      "out": "vent",
+      "tempMax": 26
     }
   }
 ]
 ```
 
+Room 2's `latest` has no `hum` and no `humMax`: its node has no humidity sensor, and `"fan": 1` with `"out": "vent"` means its vent is open.
+
 | Field | Meaning |
 |---|---|
 | `deviceId` | Node ID, `PLANT-` and two digits |
 | `name` | The room name the user gave it, for example `Room 1` |
-| `tempMax` | Saved threshold: in auto mode the fan turns on at or above this temperature, °C (default 26) |
-| `humMax` | Saved threshold: in auto mode the fan turns on at or above this relative humidity, % (default 60) |
+| `tempMax` | Saved threshold: in auto mode the output (fan or vent) switches on at or above this temperature, °C (default 26) |
+| `humMax` | Saved threshold: in auto mode the output switches on at or above this relative humidity, % (default 60). Every device record has it, including a room with no humidity sensor, where it is unused: it is never sent to that node unless a client supplies it, and the dashboard and assistant ignore it when `latest` has no `hum`/`humMax` |
 | `latest` | The newest reading (see [Reading](#reading)), or `null` if the node hasn't sent one yet |
 | `readingsError` | Only present if DynamoDB couldn't be reached: `"Readings are unavailable right now"`. `latest` is then `null`, and the list still loads |
 
@@ -200,9 +228,9 @@ curl "http://localhost:3000/api/devices/PLANT-01/readings?limit=10" -H "X-Auth: 
 
 ## POST /api/devices/:id/command
 
-Sends one command to one room node: switch between automatic and manual control, or turn its fan on or off. Only the node's owner can send it.
+Sends one command to one room node: switch between automatic and manual control, or switch its output (Room 1: fan on or off; Room 2: vent open or closed). Only the node's owner can send it. The commands are the same for both rooms.
 
-**How it reaches exactly one room:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32 gateway subscribes to `irrigation/+/command`, takes the node ID from the topic, and writes the JSON over BLE only to the connected node with that name. A command to `PLANT-02` (Room 2) never reaches `PLANT-01` (Room 1).
+**How it reaches exactly one room:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32-S3 gateway subscribes to `irrigation/+/command`, takes the node ID from the topic, and writes the JSON over BLE only to the connected node with that name. A command to `PLANT-02` (Room 2) never reaches `PLANT-01` (Room 1).
 
 **Headers:** `X-Auth: <token>`
 
@@ -212,12 +240,12 @@ Sends one command to one room node: switch between automatic and manual control,
 
 | Body | What the node does |
 |---|---|
-| `{"cmd":"mode","mode":"auto"}` | Back to automatic control: re-checks its thresholds at once and sets the fan from the sensor readings |
-| `{"cmd":"mode","mode":"manual"}` | Manual control: the fan keeps its current state until a `fan` command |
-| `{"cmd":"fan","on":true}` | Turns the fan on and switches to manual |
-| `{"cmd":"fan","on":false}` | Turns the fan off and switches to manual |
+| `{"cmd":"mode","mode":"auto"}` | Back to automatic control: re-checks its thresholds at once and sets the fan or vent from the sensor readings |
+| `{"cmd":"mode","mode":"manual"}` | Manual control: the fan or vent keeps its current state until a `fan` command |
+| `{"cmd":"fan","on":true}` | Turns the fan on (Room 2: opens the vent) and switches to manual |
+| `{"cmd":"fan","on":false}` | Turns the fan off (Room 2: closes the vent) and switches to manual |
 
-A `fan` command switches the node to manual: **the node does that itself**; the API sends only the fan command. The fan then stays as commanded until `{"cmd":"mode","mode":"auto"}`.
+A `fan` command switches the node to manual: **the node does that itself**; the API sends only the fan command. The fan or vent then stays as commanded until `{"cmd":"mode","mode":"auto"}`. There is no separate vent command: the API doesn't check which output a node has, and the dashboard only changes the button wording ("Open vent" / "Close vent") when the node's readings say `"out":"vent"`.
 
 Thresholds aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
 
@@ -259,14 +287,22 @@ Thresholds aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevices
 A 202 can still mean the node never gets the command (gateway or node offline: AWS IoT has no one to deliver it to). That is why the dashboard waits for the node's own reading instead of assuming the change happened.
 
 ```bash
+# Room 1: fan on
 curl -i -X POST http://localhost:3000/api/devices/PLANT-01/command \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"cmd":"fan","on":true}'
+
+# Room 2: open the vent (same command; the node's next reading shows "fan":1,"out":"vent")
+curl -i -X POST http://localhost:3000/api/devices/PLANT-02/command \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
   -d '{"cmd":"fan","on":true}'
 ```
 
 ## PUT /api/devices/:id/settings
 
-Changes a room node's automatic fan thresholds. In auto mode the node turns the fan on when the temperature reaches `tempMax` **or** the humidity reaches `humMax`, and off again once both are back below (with a small hysteresis on the node). Only the node's owner can change them. The API saves them in MongoDB first, then publishes `{"cmd":"settings", …}` with only the fields given to `irrigation/<id>/command` (same route to the node as a command).
+Changes a room node's automatic thresholds. In auto mode the node switches its output on (fan on, or vent open) when the temperature reaches `tempMax` **or**, in a room with a humidity sensor, the humidity reaches `humMax`, and off again once the readings are back below (with a small hysteresis on the node). Only the node's owner can change them. The API saves them in MongoDB first, then publishes `{"cmd":"settings", …}` with **only the fields given** to `irrigation/<id>/command` (same route to the node as a command).
+
+**A room with no humidity sensor (Room 2):** send `tempMax` alone. The node then gets `{"cmd":"settings","tempMax":…}` and nothing else; the API never adds a `humMax` the client didn't send. The dashboard hides the humidity threshold for such a room, so it never sends one. The API doesn't know which sensors a node has, so it does not reject a `humMax` sent for Room 2 by another client: it would be saved and published, and the node decides what to do with it.
 
 **Headers:** `X-Auth: <token>`
 
@@ -276,8 +312,8 @@ Changes a room node's automatic fan thresholds. In auto mode the node turns the 
 
 | Field | Type | Range | Meaning |
 |---|---|---|---|
-| `tempMax` | number | 0 to 50 | Fan turns on at or above this temperature, °C |
-| `humMax` | number | 0 to 100 | Fan turns on at or above this relative humidity, % |
+| `tempMax` | number | 0 to 50 | Fan turns on (or vent opens) at or above this temperature, °C |
+| `humMax` | number | 0 to 100 | Fan turns on at or above this relative humidity, %. Only for a room with a humidity sensor |
 
 **Response 200, sent to the node:**
 
@@ -290,6 +326,17 @@ Changes a room node's automatic fan thresholds. In auto mode the node turns the 
 
 Published to `irrigation/PLANT-01/command`: `{"cmd":"settings","tempMax":27.5,"humMax":65}`.
 
+**Response 200 for `{"tempMax":24}` to Room 2:** the saved `humMax` is still in `device` (every record has one), but it was not published.
+
+```json
+{
+  "device": { "deviceId": "PLANT-02", "name": "Room 2", "tempMax": 24, "humMax": 60 },
+  "published": true
+}
+```
+
+Published to `irrigation/PLANT-02/command`: `{"cmd":"settings","tempMax":24}`.
+
 **Response 200, saved but not sent:** the thresholds are stored (and show in `GET /api/devices`), but AWS IoT refused the publish, so the node is still using its old values. Saving them again once the node is online sends them.
 
 ```json
@@ -300,7 +347,7 @@ Published to `irrigation/PLANT-01/command`: `{"cmd":"settings","tempMax":27.5,"h
 }
 ```
 
-Both are 200 because the request itself worked (the thresholds were saved); `published` says whether the node was sent them. As with commands, the dashboard confirms by polling `GET /api/devices` until `latest.tempMax` / `latest.humMax` match.
+Both are 200 because the request itself worked (the thresholds were saved); `published` says whether the node was sent them. As with commands, the dashboard confirms by polling `GET /api/devices` until the values it sent come back in the node's readings (`latest.tempMax`, and `latest.humMax` if it was sent).
 
 **Responses**
 
@@ -317,16 +364,22 @@ Both are 200 because the request itself worked (the thresholds were saved); `pub
 | 500 | `{"error": "Server error"}`: MongoDB couldn't be reached; nothing was saved or sent |
 
 ```bash
+# Room 1 (temperature + humidity): both thresholds
 curl -X PUT http://localhost:3000/api/devices/PLANT-01/settings \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
   -d '{"tempMax":27.5,"humMax":65}'
+
+# Room 2 (temperature only): tempMax alone
+curl -X PUT http://localhost:3000/api/devices/PLANT-02/settings \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"tempMax":24}'
 ```
 
 ## POST /api/assistant
 
 The AI device assistant (extra credit). Answers a question about the logged-in user's rooms using their real data. Implemented in `cloud/routes/assistant.js`.
 
-**How it works:** the API first loads the user's room nodes from MongoDB (ID, room name, `tempMax`, `humMax`) and each node's **last 20 readings** (temperature, humidity, mode, fan state, thresholds) from DynamoDB (newest first, with ISO times). It sends that JSON together with the question to **Claude (`claude-opus-5-5`, Anthropic)** through the `@anthropic-ai/sdk` package, with a fixed system prompt that tells it to answer only from that data, name the room by name and ID, and say plainly when the data doesn't support an answer. Only the user's own nodes are sent. If a node's readings can't be loaded, it is sent with a `readingsError` so the answer can say its data is unavailable.
+**How it works:** the API first loads the user's room nodes from MongoDB (ID, room name, `tempMax`, `humMax`) and each node's **last 20 readings** from DynamoDB (newest first, with ISO times). It rewrites them into a context that describes each room by what its node reports: `output` is `"fan"` or `"vent"` (from the reading's `out`; missing = fan), each reading's `state` is `running`/`stopped` for a fan or `open`/`closed` for a vent (from `fan` 1/0), and `sensors` lists `temperature` and, only if the readings contain `hum`, `humidity`. For a room that reports no humidity, no `hum` and no `humMax` (reported or saved) is sent at all, and the system prompt tells Claude to say that room's data doesn't include humidity. It sends that JSON together with the question to **Claude (`claude-opus-5-5`, Anthropic)** through the `@anthropic-ai/sdk` package, with a fixed system prompt that tells it to answer only from that data, name the room by name and ID, and say plainly when the data doesn't support an answer. Only the user's own nodes are sent. If a node's readings can't be loaded, it is sent with a `readingsError` so the answer can say its data is unavailable.
 
 **Read-only:** the route only reads MongoDB and DynamoDB, and Claude gets no tools, so it can't send commands or change settings. Changes go through [POST /api/devices/:id/command](#post-apidevicesidcommand) and [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
 
@@ -342,7 +395,7 @@ The AI device assistant (extra credit). Answers a question about the logged-in u
 
 ```json
 {
-  "answer": "Room 2 (PLANT-02) is warmer: 27.3 °C at 14:02:05, against 24.1 °C in Room 1 (PLANT-01). Room 2's fan is on because it is in auto mode and 27.3 °C is above its tempMax of 26 °C.",
+  "answer": "Room 2 (PLANT-02) is warmer: 27.3 °C at 14:02:05, against 24.1 °C in Room 1 (PLANT-01). Room 2's vent is open because it is in auto mode and 27.3 °C is above its tempMax of 26 °C.",
   "devices": ["PLANT-01", "PLANT-02"],
   "model": "claude-opus-5-5"
 }
@@ -371,7 +424,7 @@ The server log records only the error class and status, never the key or the pro
 ```bash
 curl -X POST http://localhost:3000/api/assistant \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"question":"Which room is warmer, and is the fan in Room 2 running?"}'
+  -d '{"question":"Which room is warmer, and is the vent in Room 2 open?"}'
 ```
 
 ---
@@ -390,11 +443,18 @@ SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'
 | `ts` | number | IoT rule | When AWS received it, in milliseconds since 1970 |
 | `id` | string | node | Node ID, from `DEVICE_ID` |
 | `temp` | number | node | Room temperature, °C |
-| `hum` | number | node | Room relative humidity, % |
+| `hum` | number | node | Room relative humidity, %. **Only from a node with a humidity sensor** (Room 1); Room 2's readings have no `hum` field |
 | `mode` | string | node | `auto` or `manual` |
-| `fan` | number | node | 1 while the fan (or the LED standing in for it) is on, else 0 |
+| `fan` | number | node | 1 while the output is active (fan running, or vent open), else 0 |
+| `out` | string | node | What the output is: `"fan"` (Room 1) or `"vent"` (Room 2). Missing in readings stored before this field existed; treat missing as `"fan"` |
 | `tempMax` | number | node | The temperature threshold the node is using, °C |
-| `humMax` | number | node | The humidity threshold the node is using, % |
+| `humMax` | number | node | The humidity threshold the node is using, %. Only from a node with a humidity sensor |
+
+Room 1: `{"id":"PLANT-01","temp":24.1,"hum":43.0,"mode":"auto","fan":0,"out":"fan","tempMax":26.0,"humMax":60.0}`
+
+Room 2: `{"id":"PLANT-02","temp":23.7,"mode":"auto","fan":1,"out":"vent","tempMax":26.0}`
+
+**How the website uses these:** `out` picks the wording (Fan on/off or Vent open/closed) and a missing `hum` hides the humidity value, the humidity threshold and the humidity half of the auto rule. Nothing is decided from the node ID.
 
 The rule stores every field, so older items from the irrigation milestone (`soil`, `pump`, `led`, `soilMin`, …) may still be in the table.
 

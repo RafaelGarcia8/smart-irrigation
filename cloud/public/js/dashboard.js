@@ -2,12 +2,20 @@
 // Cards are built with DOM methods and textContent, so a room name can never inject HTML.
 //
 // Each card has two parts:
-//   - a "live" part (temperature, humidity, mode, fan, auto rule, last update) rebuilt on every poll, and
-//   - a "controls" part (mode switch, fan buttons, threshold form, command status) built once and kept,
+//   - a "live" part (temperature, humidity, mode, output, auto rule, last update) rebuilt on every poll, and
+//   - a "controls" part (mode switch, output buttons, threshold form, command status) built once and kept,
 //     so polling never wipes a number the user is typing or the status of a command in flight.
 //
+// The two rooms have different hardware, and a card follows what its node REPORTS, never its ID:
+//   - "out":"vent" in the reading → the output is a servo vent flap (open / closed);
+//     "out":"fan" or no "out" at all (readings stored before the field existed) → a fan (on / off).
+//   - no "hum" in the reading → the room has no humidity sensor (a thermistor measures temperature only),
+//     so the card shows no humidity value, no humidity threshold, and a temperature-only auto rule.
+// Either way the wire format is the same: "fan":1 means the output is active (fan running or vent open)
+// and {"cmd":"fan","on":true|false} switches it.
+//
 // Device control rule (required by the spec): the page NEVER shows an assumed state. Clicking a button
-// only sends the command; the mode/fan/thresholds shown always come from the node's own readings.
+// only sends the command; the mode/output/thresholds shown always come from the node's own readings.
 // A command counts as done only when a reading newer than the command shows the expected state
 // (see "Command confirmation" below).
 
@@ -41,9 +49,44 @@ function ago(ts) {
   return new Date(ts).toLocaleString();
 }
 
-// The readings report the fan as 0/1; treat anything truthy as "on"
+// The readings report the output ("fan" field) as 0/1; treat anything truthy as "on"
 function isOn(value) {
   return value === true || value === 1 || value === "1";
+}
+
+// The words for each kind of output a node can report in "out".
+// `noun` is used inside sentences, `on`/`off` are the two states, and the rest are button/command texts.
+const OUTPUTS = {
+  fan: {
+    label: "Fan", noun: "fan", on: "on", off: "off",
+    onButton: "Fan on", offButton: "Fan off",
+    onAction: "turn the fan on", offAction: "turn the fan off",
+    rule: "the fan turns on",
+    fieldVerb: "Fan on",
+    hint: "Turning the fan on or off switches the room to manual. Press Auto to let the sensor control the fan again.",
+  },
+  vent: {
+    label: "Vent", noun: "vent", on: "open", off: "closed",
+    onButton: "Open vent", offButton: "Close vent",
+    onAction: "open the vent", offAction: "close the vent",
+    rule: "the vent opens",
+    fieldVerb: "Vent opens",
+    hint: "Opening or closing the vent switches the room to manual. Press Auto to let the sensor control the vent again.",
+  },
+};
+
+// Which output a reading describes: "vent" only when the node says so. A missing "out"
+// (old stored readings, or no reading yet) means a fan, which is what every node had before.
+function outputOf(reading) {
+  return reading && reading.out === "vent" ? OUTPUTS.vent : OUTPUTS.fan;
+}
+
+// True if the node that sent this reading has a humidity sensor. A DHT11 node always sends "hum"
+// (null after a failed read, so null still counts) and "humMax"; a thermistor node sends neither.
+// With no reading at all we can't know yet, so we assume the usual temperature + humidity node.
+function hasHumidity(reading) {
+  if (!reading) return true;
+  return reading.hum !== undefined || reading.humMax !== undefined;
 }
 
 // Current threshold: the value the node reports wins (it's what the node actually uses),
@@ -69,27 +112,32 @@ function fillLive(live, station) {
     return;
   }
 
+  const out = outputOf(r);
+  const humid = hasHumidity(r);
+
+  // A room without a humidity sensor gets no humidity line at all (not a misleading "no reading")
   const readings = el("div", "readings");
   readings.appendChild(el("p", "big", "Temp " + show(r.temp, " °C")));
-  readings.appendChild(el("p", "big", "Humidity " + show(r.hum, " %")));
+  if (humid) readings.appendChild(el("p", "big", "Humidity " + show(r.hum, " %")));
   live.appendChild(readings);
 
-  // Mode and fan state, exactly as the node reported them
+  // Mode and output state, exactly as the node reported them ("Fan: on" or "Vent: open")
   const status = el("p", "status-row");
   status.appendChild(el("span", "status" + (r.mode === "manual" ? " manual" : ""), "Mode: " + (r.mode || "unknown")));
   if (r.fan !== undefined) {
-    status.appendChild(el("span", "status" + (isOn(r.fan) ? " on" : ""), "Fan: " + (isOn(r.fan) ? "on" : "off")));
+    status.appendChild(el("span", "status" + (isOn(r.fan) ? " on" : ""), out.label + ": " + (isOn(r.fan) ? out.on : out.off)));
   }
   live.appendChild(status);
 
-  // The automatic rule in plain words
+  // The automatic rule in plain words; the humidity half is left out for a temperature-only room
+  // (the device record always has a default humMax, so it must not be used for such a room)
   const tempMax = setting(station, "tempMax");
-  const humMax = setting(station, "humMax");
+  const humMax = humid ? setting(station, "humMax") : null;
   const parts = [];
   if (tempMax !== undefined && tempMax !== null) parts.push(tempMax + " °C");
   if (humMax !== undefined && humMax !== null) parts.push(humMax + " % humidity");
   if (parts.length) {
-    live.appendChild(el("p", "muted", "Auto rule: the fan turns on at " + parts.join(" or ") +
+    live.appendChild(el("p", "muted", "Auto rule: " + out.rule + " at " + parts.join(" or ") +
       (r.mode === "manual" ? " (not applied while in manual)" : "")));
   }
 
@@ -110,10 +158,11 @@ function button(text, className, onClick) {
   return b;
 }
 
-// Threshold fields, with the same limits the API enforces (decimals allowed)
+// Threshold fields, with the same limits the API enforces (decimals allowed).
+// The label starts with the output's wording ("Fan on" / "Vent opens"), set in updateControls.
 const FIELDS = {
-  tempMax: { label: "Fan on at temperature (°C)", min: 0, max: 50, step: "0.5" },
-  humMax: { label: "Fan on at humidity (%)", min: 0, max: 100, step: "1" },
+  tempMax: { label: "at temperature (°C)", min: 0, max: 50, step: "0.5" },
+  humMax: { label: "at humidity (%)", min: 0, max: 100, step: "1" },
 };
 
 function buildControls(entry) {
@@ -135,31 +184,37 @@ function buildControls(entry) {
   modeRow.appendChild(seg);
   controls.appendChild(modeRow);
 
-  // Fan on / off. The node switches itself to manual when it gets a fan command,
-  // so the sensor rule doesn't immediately undo the user's choice; "Auto" hands control back.
-  const fanRow = el("div", "control-row");
-  fanRow.appendChild(el("span", "control-label", "Fan"));
-  const onBtn = button("Fan on", null, function () {
-    sendCommand(id, { cmd: "fan", on: true }, "turn the fan on");
+  // Output on / off: a fan (on/off) or a vent flap (open/closed), whichever the node reports.
+  // Both use the same {"cmd":"fan","on":...} command; only the words differ, and those are filled
+  // in by updateControls from the latest reading. The node switches itself to manual when it gets
+  // this command, so the sensor rule doesn't immediately undo the user's choice; "Auto" hands control back.
+  const outRow = el("div", "control-row");
+  entry.outLabel = el("span", "control-label");
+  outRow.appendChild(entry.outLabel);
+  entry.onBtn = button("", null, function () {
+    sendCommand(id, { cmd: "fan", on: true }, outputOf(entry.station.latest).onAction);
   });
-  const offBtn = button("Fan off", "secondary", function () {
-    sendCommand(id, { cmd: "fan", on: false }, "turn the fan off");
+  entry.offBtn = button("", "secondary", function () {
+    sendCommand(id, { cmd: "fan", on: false }, outputOf(entry.station.latest).offAction);
   });
-  fanRow.appendChild(onBtn);
-  fanRow.appendChild(offBtn);
-  controls.appendChild(fanRow);
-  controls.appendChild(el("p", "muted hint", "Turning the fan on or off switches the room to manual. Press Auto to let the sensors control the fan again."));
+  outRow.appendChild(entry.onBtn);
+  outRow.appendChild(entry.offBtn);
+  controls.appendChild(outRow);
+  entry.hint = el("p", "muted hint");
+  controls.appendChild(entry.hint);
 
-  entry.buttons = [entry.autoBtn, entry.manualBtn, onBtn, offBtn];
+  entry.buttons = [entry.autoBtn, entry.manualBtn, entry.onBtn, entry.offBtn];
 
-  // Threshold form (auto mode turns the fan on at either threshold)
+  // Threshold form (auto mode switches the output on at either threshold the room has)
   const form = el("form", "settings");
   form.noValidate = true;   // we validate ourselves so the message is clear
   form.appendChild(el("h3", null, "Automatic thresholds"));
   entry.fields = {};
+  entry.labels = {};
   Object.keys(FIELDS).forEach(function (name) {
     const f = FIELDS[name];
-    const label = el("label", null, f.label);
+    const label = el("label");
+    entry.labels[name] = label;
     const input = el("input");
     input.type = "number";
     input.name = name;
@@ -181,22 +236,27 @@ function buildControls(entry) {
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    // Send only the fields that have a value, as numbers (the API rejects strings and extra fields)
+    // Send only the fields that have a value, as numbers (the API rejects strings and extra fields).
+    // A hidden field (humidity, in a room with no humidity sensor) is never sent: a temperature-only
+    // node gets {"cmd":"settings","tempMax":..} and nothing it doesn't know about.
     const body = {};
     for (const name of Object.keys(FIELDS)) {
       const f = FIELDS[name];
+      if (entry.fields[name].hidden) continue;
       const raw = entry.fields[name].value.trim();
       if (raw === "") continue;
       const n = Number(raw);
       if (!Number.isFinite(n) || n < f.min || n > f.max) {
-        setStatus(entry, "fail", f.label + " must be a number from " + f.min + " to " + f.max + ".");
+        setStatus(entry, "fail", entry.labels[name].textContent + " must be a number from " + f.min + " to " + f.max + ".");
         entry.fields[name].focus();
         return;
       }
       body[name] = n;
     }
     if (Object.keys(body).length === 0) {
-      setStatus(entry, "fail", "Enter a temperature or humidity threshold first.");
+      setStatus(entry, "fail", entry.fields.humMax.hidden
+        ? "Enter a temperature threshold first."
+        : "Enter a temperature or humidity threshold first.");
       return;
     }
     sendSettings(id, body);
@@ -215,6 +275,22 @@ function buildControls(entry) {
 // Refresh the parts of the controls that depend on the latest reading
 function updateControls(entry) {
   const station = entry.station;
+  const out = outputOf(station.latest);
+
+  // Word the output controls for what the node reports: "Fan on"/"Fan off" or "Open vent"/"Close vent"
+  entry.outLabel.textContent = out.label;
+  entry.onBtn.textContent = out.onButton;
+  entry.offBtn.textContent = out.offButton;
+  entry.hint.textContent = out.hint;
+  Object.keys(entry.labels).forEach(function (name) {
+    entry.labels[name].textContent = out.fieldVerb + " " + FIELDS[name].label;
+  });
+
+  // Show the humidity threshold only for a room that reports humidity. `hidden` takes the label
+  // and input off the page and out of the tab order; the submit handler skips a hidden field.
+  const humid = hasHumidity(station.latest);
+  entry.labels.humMax.hidden = !humid;
+  entry.fields.humMax.hidden = !humid;
 
   // Put the current thresholds in the form, unless the user is editing that field
   Object.keys(entry.fields).forEach(function (name) {
@@ -264,7 +340,8 @@ function expectationFor(command) {
     return function (r) { return r.mode === command.mode; };
   }
   if (command.cmd === "fan") {
-    // A fan command also puts the node in manual, so both must be reported
+    // "fan" is the output on the wire for both rooms (fan running, or vent open). The command
+    // also puts the node in manual, so both must be reported.
     return function (r) { return r.fan !== undefined && isOn(r.fan) === command.on && r.mode === "manual"; };
   }
   // Thresholds: every value we sent must come back in the reading (allow for decimal rounding)
@@ -350,7 +427,8 @@ async function sendCommand(deviceId, command, what) {
   }
 }
 
-// PUT /api/devices/:id/settings with tempMax and/or humMax (numbers only)
+// PUT /api/devices/:id/settings with tempMax and/or humMax (numbers only; tempMax alone for a
+// room without a humidity sensor). Confirmation checks only the values sent, so it works for both.
 async function sendSettings(deviceId, values) {
   const entry = cardsById[deviceId];
   if (pending[deviceId]) return;

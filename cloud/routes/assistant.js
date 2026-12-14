@@ -2,8 +2,12 @@
 //
 // How it works, in order:
 //   1. The auth middleware checks the X-Auth token, so only a logged-in user can ask.
-//   2. We gather the data FIRST: the user's rooms from MongoDB (name and fan limits tempMax/humMax)
-//      and each room's newest readings from DynamoDB (temperature, humidity, mode, fan state, time).
+//   2. We gather the data FIRST: the user's rooms from MongoDB (name and limits tempMax/humMax)
+//      and each room's newest readings from DynamoDB (temperature, humidity if the room measures
+//      it, mode, output state, time). The rooms have different hardware, so each room is described
+//      by what its node REPORTS, not by its ID: "out":"vent" means a vent flap (open/closed),
+//      anything else a fan (running/stopped); a reading with no "hum" means no humidity sensor,
+//      and then no humidity value or humidity limit is sent to Claude at all (see roomContext).
 //   3. That data goes to Claude (Anthropic's LLM, model below) as a compact JSON block inside the
 //      user message, together with the question. The system prompt tells Claude to answer only
 //      from that JSON, to name the room it is talking about, and to say so plainly when the
@@ -12,7 +16,7 @@
 //
 // Read-only by design: this route only reads MongoDB and DynamoDB. Claude gets no tools, so it
 // cannot publish MQTT commands or change settings; it can only produce text. Every change to a
-// room's fan or limits still goes through the normal authenticated dashboard controls and command endpoints.
+// room's fan, vent or limits still goes through the normal authenticated dashboard controls and command endpoints.
 const router = require("express").Router();
 const Anthropic = require("@anthropic-ai/sdk");
 const auth = require("../middleware/auth");
@@ -28,14 +32,18 @@ const MAX_QUESTION = 500;
 // Kept identical on every request (room data goes in the user message), so it never changes.
 const SYSTEM_PROMPT = [
   "You are the Smart Ventilation assistant for an ECE 413 IoT project.",
-  "The user has rooms, each with a temperature/humidity sensor and a fan, controlled by its own station.",
-  "In auto mode the station turns the fan on when temp >= tempMax or hum >= humMax, and turns it off",
-  "again once both are back below their limits (with a little hysteresis so it doesn't flicker).",
-  "In manual mode the fan stays however the user last commanded it, whatever the readings.",
-  "Each request gives you a JSON block with the user's rooms: deviceId, name, settings (tempMax in",
-  "degrees C, humMax in % relative humidity), and only the most recent ~20 readings, newest first, with",
-  "ISO times (temp, hum, mode, fan 1 = on / 0 = off, and the tempMax/humMax the station reported).",
-  "\"now\" is the current server time.",
+  "The user has rooms, each controlled by its own station. The rooms do not all have the same hardware.",
+  "Each room's \"output\" says what its station switches: \"fan\" (a fan, state \"running\" or \"stopped\")",
+  "or \"vent\" (a vent flap, state \"open\" or \"closed\"). Each room's \"sensors\" lists what it measures:",
+  "always temperature, and humidity only for some rooms.",
+  "In auto mode the station switches its output on (fan running / vent open) when temp >= tempMax, or,",
+  "only in a room that measures humidity, when hum >= humMax; it switches it off again once the readings",
+  "are back below the limits (with a little hysteresis so it doesn't flicker).",
+  "In manual mode the output stays however the user last commanded it, whatever the readings.",
+  "Each request gives you a JSON block with the user's rooms: deviceId, name, output, sensors, settings",
+  "(tempMax in degrees C; humMax in % relative humidity only if the room measures humidity), and only the",
+  "most recent ~20 readings, newest first, with ISO times (temp, hum if measured, mode, the output's",
+  "state, and the limits the station reported). \"now\" is the current server time.",
   "Rules:",
   "- Answer only from that JSON data. Do not guess or use outside knowledge (no weather or forecasts).",
   "- Always name the room you are talking about by name and ID (for example \"Room 1 (PLANT-01)\"),",
@@ -43,8 +51,14 @@ const SYSTEM_PROMPT = [
   "- Only the last ~20 readings per room are available (a couple of minutes). If the question needs",
   "  anything else, such as last week or last month, say plainly that the data doesn't support an",
   "  answer and say what time range you do have.",
+  "- Call each room's output what the data calls it: a fan is running or stopped, a vent is open or",
+  "  closed. Never say a room with a vent has a fan, or the other way round.",
+  "- If a room's sensors do not include humidity, it has no humidity reading and no humidity limit.",
+  "  Asked about that room's humidity, say plainly that its data doesn't include humidity (the room",
+  "  measures temperature only). Never estimate it or borrow another room's value.",
+  "- A null temp or hum in a reading means the sensor read failed at that moment.",
   "- If a room has a readingsError or no readings, say its data is unavailable.",
-  "- You cannot change rooms, modes, limits or fans. If asked to, tell the user to use the",
+  "- You cannot change rooms, modes, limits, fans or vents. If asked to, tell the user to use the",
   "  dashboard controls.",
   "- Keep answers to a few sentences of plain text, no Markdown.",
 ].join("\n");
@@ -62,19 +76,61 @@ function getClient() {
   return client;
 }
 
-// One room's context: its limits plus recent readings with readable times.
+// The node's "fan" field is 1 while its output is active, whatever the output is
+function isOn(value) {
+  return value === true || value === 1 || value === "1";
+}
+
+// One stored reading in the words Claude should use. The wire format calls every output "fan"
+// (1/0); sending that as-is would make Claude say "the fan is on" about a vent flap, so it becomes
+// output + state: fan → running/stopped, vent → open/closed. A missing "out" means a fan (readings
+// stored before the field existed). "hum"/"humMax" are copied only if the node sent them, so a
+// temperature-only room carries no humidity key at all; a null (failed sensor read) is kept as null.
+function describeReading(r) {
+  const output = r.out === "vent" ? "vent" : "fan";
+  const reading = { time: new Date(Number(r.ts)).toISOString(), temp: r.temp === undefined ? null : r.temp };
+  if (r.hum !== undefined) reading.hum = r.hum;
+  reading.mode = r.mode;
+  reading.output = output;
+  if (r.fan !== undefined) {
+    reading.state = output === "vent" ? (isOn(r.fan) ? "open" : "closed") : (isOn(r.fan) ? "running" : "stopped");
+  }
+  if (r.tempMax !== undefined) reading.tempMax = r.tempMax;
+  if (r.humMax !== undefined) reading.humMax = r.humMax;
+  return reading;
+}
+
+// One room's context from its device record `d` and its stored readings `items` (newest first).
+// What the room has (output kind, humidity sensor) is taken from its NEWEST reading. The saved
+// humMax is left out for a room that reports no humidity: the device record always holds a default
+// humMax (60), and sending it would invite Claude to talk about a humidity limit that room doesn't have.
+// A room with no readings yet gets no output/sensors (we don't know them) and both saved limits.
+function roomContext(d, items) {
+  const room = { deviceId: d.deviceId, name: d.name || d.deviceId };
+  const newest = items[0];
+  const settings = { tempMax: d.tempMax };   // auto-mode limits saved on the website
+  if (!newest) {
+    settings.humMax = d.humMax;
+  } else {
+    const humid = newest.hum !== undefined || newest.humMax !== undefined;
+    room.output = newest.out === "vent" ? "vent" : "fan";
+    room.sensors = humid ? ["temperature", "humidity"] : ["temperature"];
+    if (humid) settings.humMax = d.humMax;
+  }
+  room.settings = settings;
+  room.readings = items.map(describeReading);
+  return room;
+}
+
+// Loads one room's readings and builds its context.
 // If DynamoDB fails, the room is still included with a readingsError, so Claude can say
 // "Room 2's data is unavailable" instead of the whole request failing.
 async function deviceContext(d) {
-  const settings = { tempMax: d.tempMax, humMax: d.humMax };   // auto-mode fan limits
-  const room = { deviceId: d.deviceId, name: d.name || d.deviceId, settings: settings };
+  let room;
   try {
-    const items = await Reading.latest(d.deviceId, READINGS_PER_DEVICE);
-    room.readings = items.map(function (r) {
-      const { deviceId, ts, ...fields } = r;   // deviceId is already on the room
-      return { time: new Date(Number(ts)).toISOString(), ...fields };
-    });
+    room = roomContext(d, await Reading.latest(d.deviceId, READINGS_PER_DEVICE));
   } catch (ex) {
+    room = { deviceId: d.deviceId, name: d.name || d.deviceId, settings: { tempMax: d.tempMax, humMax: d.humMax } };
     console.error("Assistant: readings unavailable for " + d.deviceId + ": " + ex.message);
     room.readingsError = "Readings could not be loaded from the database right now";
   }
@@ -162,7 +218,7 @@ router.post("/assistant", auth, async function (req, res) {
   // Step 4: reply. A refusal (even after the fallback) becomes a polite answer, not an error.
   let answer;
   if (response.stop_reason === "refusal") {
-    answer = "Sorry, I can't answer that one. Try asking about your rooms' temperature, humidity, mode or fan.";
+    answer = "Sorry, I can't answer that one. Try asking about your rooms' temperature, humidity, mode, fan or vent.";
   } else {
     answer = answerText(response) || "Sorry, I couldn't come up with an answer. Try rephrasing the question.";
   }
@@ -174,3 +230,6 @@ router.post("/assistant", auth, async function (req, res) {
 });
 
 module.exports = router;
+// The pure context builders are also exposed so they can be checked without MongoDB, DynamoDB or the Claude API
+module.exports.roomContext = roomContext;
+module.exports.describeReading = describeReading;
