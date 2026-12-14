@@ -1,9 +1,11 @@
-# Smart Irrigation (ECE 413 · Make It Smart)
+# Two-Room Smart Ventilation (ECE 413 · Make It Smart)
 
-Two plant stations sense their plant and water it automatically, and a website shows each station and lets its owner control it.
-Each station is an nRF52840 board that reads its sensors every 5 seconds, runs its own automatic control, and sends its readings over Bluetooth Low Energy (BLE) to an ESP32-S3 gateway.
+Two room nodes measure temperature and humidity and run a fan automatically, and a website shows each room and lets its owner control it.
+Each node is an nRF52840 board with a DHT11 sensor that reads every 5 seconds, decides by itself whether its fan should run, and sends its readings over Bluetooth Low Energy (BLE) to an ESP32 gateway.
 The gateway publishes the readings to AWS IoT Core over MQTT with TLS, an IoT rule stores every reading in DynamoDB, and an Express app on AWS Lambda serves the website and a JSON API.
-Commands from the website (auto/manual, run or stop the pump, new settings) travel the other way, and each one reaches only the station it names.
+Commands from the website (auto/manual, fan on/off, new thresholds) travel the other way, and each one reaches only the room it names.
+
+> **Names kept from the first version:** the project started as smart irrigation. The device IDs `PLANT-01`/`PLANT-02` (also the BLE names), the MQTT topics `irrigation/<id>/…`, the AWS resource names and the repository name stay as they were, because the AWS setup is live and only Evan can change it. Rooms get their friendly names ("Room 1", "Room 2") from the station name stored with each device.
 
 ## Links
 
@@ -15,65 +17,64 @@ Commands from the website (auto/manual, run or stop the pump, new settings) trav
 | API documentation | [docs/api.md](docs/api.md) |
 | Project report | [docs/report.md](docs/report.md) |
 
-**Demo account** (has both stations registered and recent readings): username `demo`, password `plants-are-cool`.
+Test account for the demo: username `demo`, password `plants-are-cool`.
 
 ## Architecture
 
 ```
-nRF52840 station ×2 ──BLE──▶ ESP32-S3 gateway ──MQTT/TLS──▶ AWS IoT Core ──rule──▶ DynamoDB (Readings)
-       ▲                            │  ▲                          │                       │
-       └──── BLE command write ─────┘  └── irrigation/<id>/command ┘                       ▼
+nRF52840 room node ×2 ──BLE──▶ ESP32 gateway ──MQTT/TLS──▶ AWS IoT Core ──rule──▶ DynamoDB (Readings)
+  (DHT11, fan, mode LED)  ▲          │  ▲                        │                       │
+        └── BLE command write ───────┘  └ irrigation/<id>/command ┘                       ▼
 browser ◀── pages + JSON ── Express app on Lambda + API Gateway ◀──────────────────────────┘
-                                   ├── MongoDB Atlas (accounts, stations, settings)
+                                   ├── MongoDB Atlas (accounts, rooms, thresholds)
                                    ├── publishes commands to AWS IoT Core
                                    └── Claude API (AI assistant, read-only)
 ```
 
 | Part | Runs on | Job |
 |---|---|---|
-| Plant station `PLANT-01`, `PLANT-02` | nRF52840 (TODO(hardware): exact board per station) | Reads its sensors every 5 s, runs automatic control, drives its outputs, accepts commands over BLE, reports its state every 5 s and right after any change |
-| Gateway | ESP32-S3 DevKitC-1 | BLE central for both stations; publishes their JSON to `irrigation/<id>/telemetry`; subscribes to `irrigation/+/command` and writes each command only to the station named in the topic; reconnects after BLE, Wi-Fi or MQTT drops |
+| Room node `PLANT-01` (Room 1), `PLANT-02` (Room 2) | nice!nano v2 (nRF52840), built as Adafruit Feather nRF52840 Express. TODO(second-node): confirm Room 2's board | Reads temperature and humidity every 5 s, runs the fan automatically, accepts commands over BLE, reports its state every 5 s and right after any change |
+| Gateway | Classic ESP32 DevKit (board "ESP32 Dev Module") | BLE central for both nodes; publishes their JSON to `irrigation/<id>/telemetry`; subscribes to `irrigation/+/command` and writes each command only to the node named in the topic; reconnects after BLE, Wi-Fi or MQTT drops |
 | AWS IoT Core + rule `irrigation_telemetry` | AWS, us-east-2 | MQTT broker with certificate (TLS) authentication; the rule stores every telemetry message in DynamoDB |
 | DynamoDB table `Readings` | AWS | Every reading, keyed by `deviceId` (partition) and `ts` (sort, ms) |
-| Express app (`cloud/`) | AWS Lambda `irrigation-app` behind HTTP API Gateway `irrigation-api` | Web pages, accounts, station registration, readings, commands, settings, AI assistant |
-| MongoDB Atlas | Cloud | Users (bcrypt hashes only), stations and their owners and settings |
+| Express app (`cloud/`) | AWS Lambda `irrigation-app` behind HTTP API Gateway `irrigation-api` | Web pages, accounts, room registration, readings, commands, thresholds, AI assistant |
+| MongoDB Atlas | Cloud | Users (bcrypt hashes only), rooms with their owner, name and thresholds |
 
 ### Sensors, outputs and automatic control
 
-TODO(hardware): fill in the final parts per station once the inventory is confirmed (sensor models, pump/LED/actuator, power).
+| Per room node | Part |
+|---|---|
+| Sensor | DHT11 temperature and humidity sensor (two readings: °C and % relative humidity) |
+| Output 1 | Fan (TODO(fan): a 5 V fan through a transistor/MOSFET with a flyback diode, or an LED standing in for it) |
+| Output 2 | Mode LED: shows whether the node is in automatic or manual mode |
 
-| Station | Sensors | Outputs |
-|---|---|---|
-| PLANT-01 | TODO(hardware) | TODO(hardware) |
-| PLANT-02 | TODO(hardware) | TODO(hardware) |
-
-**Automatic mode** (agreed design; firmware in `station/`): the station starts in *Watching* with the pump off. When the soil moisture drops below `soilMin` and there is enough water, it switches to *Dosing* and runs the pump for `doseSec` seconds, then *Soaking* (pump off for 2 minutes so the water spreads) and back to *Watching*.
-**Manual mode:** the pump stays off until a `pump` command runs it for 1–15 seconds; a pump command also switches the station to manual. A "back to auto" command (`{"cmd":"mode","mode":"auto"}`) gives control back to the sensors.
-**Safety, in firmware, in both modes:** pump off when the water is low or the level sensor gives no echo, at most 15 s per run, `doseSec` clamped to 1–15 and `soilMin` to 0–100.
-If the stations use the temperature variant, the same modes and commands apply with `tempMax` as the setting and the LED/actuator as the output (TODO(hardware): keep only the variant that is built).
+- **Automatic mode:** the fan turns **on** when the temperature is at or above `tempMax` **or** the humidity is at or above `humMax`. It turns **off** only when the temperature is at or below `tempMax − 1 °C` **and** the humidity is at or below `humMax − 5 %`. In between it keeps its current state (hysteresis), so it doesn't flicker on and off around the threshold. Defaults: `tempMax` 26 °C, `humMax` 60 %.
+- **Manual mode:** the fan holds the last command. A fan command switches the node to manual.
+- **Back to auto:** `{"cmd":"mode","mode":"auto"}` gives control back to the sensors, and the node re-evaluates the thresholds immediately.
+- **Thresholds** are changed from the dashboard with a settings command and kept on the node.
 
 ### How a reading reaches the dashboard
 
-1. The station builds a JSON reading, for example `{"id":"PLANT-01","soil":41,"water":72,"mode":"auto","pump":0,"soilMin":35,"doseSec":5}`, and sends it as a BLE notification on the telemetry characteristic.
+1. The node builds a JSON reading, for example `{"id":"PLANT-01","temp":24.0,"hum":48.0,"mode":"auto","fan":0,"tempMax":26.0,"humMax":60}`, and sends it as a BLE notification on the telemetry characteristic.
 2. The gateway's BLE callback copies it into a queue; `loop()` takes it out, checks the `id`, and publishes it unchanged to `irrigation/PLANT-01/telemetry`.
-3. The IoT rule `SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'` writes it to DynamoDB with the station ID taken from the topic.
-4. The dashboard calls `GET /api/devices` every 5 seconds; the API looks up the user's stations in MongoDB and the newest reading of each in DynamoDB.
+3. The IoT rule `SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'` writes it to DynamoDB with the device ID taken from the topic.
+4. The dashboard calls `GET /api/devices` every 5 seconds; the API looks up the user's rooms in MongoDB and the newest reading of each in DynamoDB.
 
-### How a command reaches the right station
+### How a command reaches the right room
 
-1. The owner presses a control on the dashboard; the page sends `POST /api/devices/PLANT-02/command` with the token in the `X-Auth` header.
-2. The API checks the token (`middleware/auth.js`), checks that PLANT-02 belongs to this user (404 otherwise), validates the command (400 for anything malformed or out of range), rebuilds it from the checked fields, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/PLANT-02/command` only. It answers 202 with `sentAt` (the publish time), or 502 if the AWS IoT publish fails.
-3. The gateway is subscribed to `irrigation/+/command`. `onMqttMessage()` reads the station ID out of the topic, finds that station's BLE connection, and writes the command to that station's command characteristic only. A command for a station that isn't connected is dropped and logged, never sent to the other one.
-4. The station applies the command and immediately sends a new reading with its new mode and output.
-5. The dashboard shows "Sent — waiting for PLANT-02 to confirm…", changes nothing on the card, and polls every 2 s until a reading newer than `sentAt` shows the expected mode, output or settings. If none arrives within 20 s it says the station didn't confirm. The card always shows the state the station reports, not an assumed one.
+1. The owner presses a control on the dashboard; the page sends, for example, `POST /api/devices/PLANT-02/command` with `{"cmd":"fan","on":true}` and the token in the `X-Auth` header.
+2. The API checks the token (`middleware/auth.js`), checks that PLANT-02 belongs to this user (404 otherwise), validates the command (400 otherwise), rebuilds it from the checked fields, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/PLANT-02/command` only. It answers 202 with `sentAt` (the publish time), or 502 if the AWS IoT publish fails.
+3. The gateway is subscribed to `irrigation/+/command`. `onMqttMessage()` reads the device ID out of the topic, finds that node's BLE connection, and writes the command to that node's command characteristic only. A command for a node that isn't connected is dropped and logged, never sent to the other one.
+4. The node applies the command and immediately sends a new reading with its new mode and fan state.
+5. The dashboard shows that the command was sent and is waiting for the room to confirm, changes nothing on the card, and polls every 2 s until a reading newer than `sentAt` shows the expected mode, fan state or thresholds. If none arrives within 20 s it says the room didn't confirm. The card always shows the state the node reports, not an assumed one.
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `station/station.ino` | Plant station firmware: sensors, automatic and manual control, safety, BLE service, command handling, telemetry |
-| `station/config.h` | Per-station settings: `DEVICE_ID`, BLE UUIDs, pins, calibration, defaults |
-| `gateway/gateway.ino` | Gateway firmware: BLE scanning and connections to two stations, MQTT/TLS to AWS IoT Core, command routing by device ID, reconnects |
+| `station/station.ino` | Room node firmware: DHT11 reading, automatic fan control with hysteresis, manual mode, BLE service, command handling, telemetry |
+| `station/config.h` | Per-node settings: `DEVICE_ID`, BLE UUIDs, pins, default thresholds |
+| `gateway/gateway.ino` | Gateway firmware: BLE scanning and connections to two nodes, MQTT/TLS to AWS IoT Core, command routing by device ID, reconnects |
 | `gateway/config.h` | Gateway settings that are safe to commit: BLE UUIDs, Thing name, retry and scan times, `FAKE_READINGS` test switch (must be `0` for the demo) |
 | `gateway/secrets.example.h` | Format of `gateway/secrets.h` (Wi-Fi, AWS endpoint, certificates). The real file is git-ignored |
 | `cloud/app.js` | Express app: static pages, JSON and form bodies, `/api` routes, JSON error handler |
@@ -81,15 +82,15 @@ If the stations use the temperature variant, the same modes and commands apply w
 | `cloud/lambda.js` | Wraps the same app for AWS Lambda with serverless-http |
 | `cloud/db.js` | Connects Mongoose to MongoDB Atlas |
 | `cloud/middleware/auth.js` | Checks the JWT in the `X-Auth` header and sets `req.username`; 401 otherwise |
-| `cloud/models/user.js`, `device.js`, `reading.js` | User and Device (MongoDB); Reading queries DynamoDB newest first |
+| `cloud/models/user.js`, `device.js`, `reading.js` | User and Device (MongoDB: owner, name, thresholds); Reading queries DynamoDB newest first |
 | `cloud/routes/users.js` | Register and log in |
-| `cloud/routes/devices.js` | Stations, readings, commands and settings |
-| `cloud/routes/assistant.js` | AI device assistant: `POST /api/assistant` loads the user's station data, asks Claude, returns the answer (read-only) |
+| `cloud/routes/devices.js` | Rooms, readings, commands and thresholds |
+| `cloud/routes/assistant.js` | AI device assistant: `POST /api/assistant` loads the user's room data, asks Claude, returns the answer (read-only) |
 | `cloud/lib/iot.js` | Publishes one command to `irrigation/<id>/command` through AWS IoT (`IOT_ENDPOINT`) |
 | `cloud/public/index.html`, `references.html` | Home page (application, sensors and outputs, automatic control, architecture, team) and references page (APIs, libraries, AI-tool use) |
 | `cloud/public/register.html`, `login.html`, `dashboard.html`, `assistant.html` | Register, log in, dashboard and assistant pages |
 | `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
-| `cloud/public/js/dashboard.js` | Station cards, polling, auto/manual and pump controls, settings form, command confirmation from reported state |
+| `cloud/public/js/dashboard.js` | Room cards, polling, auto/manual and fan controls, threshold form, command confirmation from reported state |
 | `cloud/public/js/login.js`, `register.js`, `assistant.js` | Log in, register (form validation) and assistant chat scripts |
 | `cloud/public/css/style.css`, `pages.css`, `assistant.css` | Mobile-first responsive styles: base, home/references pages and nav, assistant chat |
 | `cloud/requests.http` | Every API request, for the VS Code REST Client extension |
@@ -102,40 +103,41 @@ If the stations use the temperature variant, the same modes and commands apply w
 | `docs/report.md` | Final project report |
 | `docs/demo-video.md`, `docs/pitch-video.md` | Video scripts |
 | `docs/log.md` | Problems and fixes, by date |
-| `docs/milestone-video.md`, `docs/evan-deploy-setup.md`, `docs/peter-*.md` | Milestone video script, auto-deploy setup, hardware handoff notes |
+| `docs/milestone-video.md`, `docs/evan-deploy-setup.md`, `docs/peter-*.md` | Milestone video script, auto-deploy setup, hardware handoff notes (from the irrigation phase) |
 
 ## Setup
 
 **Secrets never go into git.** `cloud/.env`, `gateway/secrets.h`, `gateway/certs/`, `build/`, keys and certificates are git-ignored. Check with `git ls-files` before making the submission archive.
 
-### Hardware
+### Hardware (same circuit for both rooms)
 
-TODO(hardware): wiring table per station (pins, resistors, MOSFET, flyback diode, capacitor, power rails) and a circuit diagram image in `docs/`.
+Pin numbers are Arduino pins with the board set to Adafruit Feather nRF52840 Express.
 
-| Signal | Station pin | Part |
-|---|---|---|
-| TODO(hardware) | TODO(hardware) | TODO(hardware) |
+| Signal | nice!nano label | Arduino pin | Part |
+|---|---|---|---|
+| DHT11 data | 008 | 12 | DHT11 data pin (VCC from the switched VCC pin, GND) |
+| Switched VCC on | P0.13 (internal) | 25 | Must be driven on so the DHT11 gets power |
+| Fan output | TODO(fan) | TODO(fan) | TODO(fan): transistor/MOSFET gate, flyback diode across the fan, 5 V supply — or an LED with a 330 Ω resistor |
+| Mode LED | TODO(fan) | TODO(fan) | LED through a 330 Ω resistor to GND |
 
-Keep the 3.3 V logic and 5 V pump rails separate (common ground only), and never run a pump dry.
+TODO(second-node): if Room 2 uses a different board, add its pin column. Never join the 3.3 V logic rail and a 5 V fan rail (common ground only).
 
-### Station firmware (`station/`)
+### Node firmware (`station/`)
 
-1. Arduino IDE 2. Board package: **Adafruit nRF52** (nice!nano v2, built as *Adafruit Feather nRF52840 Express*) or **Seeed nRF52 Boards 1.1.13** (Seeed XIAO nRF52840, not the mbed package). TODO(hardware): keep the one that is used.
-2. Libraries: Adafruit Bluefruit (comes with the board package), ArduinoJson 7.4.3, and the Adafruit DHT sensor library if a DHT sensor is used.
-3. In `station/config.h`, set `DEVICE_ID` (`PLANT-01` or `PLANT-02`; it is also the BLE name) and the pins, then upload.
-4. Calibrate: note the raw sensor values in the Serial Monitor (115200 baud) and put them in `config.h`, then upload again.
-5. Check with the **nRF Connect** phone app: connect to the station, turn on notifications for the telemetry characteristic, and see a JSON reading every 5 s. Disconnect afterwards; a station accepts one connection.
-
-On macOS the Seeed package calls `python`, which doesn't exist; a `platform.local.txt` in the package folder points the UF2 step at `/usr/bin/python3` (see `docs/log.md`).
+1. Arduino IDE 2, board package **Adafruit nRF52** (1.7.0), board **Adafruit Feather nRF52840 Express** (the nice!nano v2 runs Feather builds; a Seeed XIAO build doesn't run on it).
+2. Libraries: Adafruit Bluefruit (comes with the board package), ArduinoJson 7.4.3, Adafruit DHT sensor library.
+3. In `station/config.h`, set `DEVICE_ID` (`PLANT-01` for Room 1, `PLANT-02` for Room 2; it is also the BLE name). It is the only line that differs between the two rooms. Upload.
+4. Open the Serial Monitor (115200) and check that temperature and humidity are real (failed DHT reads are rejected, not sent as 0).
+5. Check with the **nRF Connect** phone app: connect to the node, turn on notifications for the telemetry characteristic, and see a JSON reading every 5 s. Disconnect afterwards; a node accepts one connection.
 
 ### Gateway firmware (`gateway/`)
 
-1. Arduino IDE 2, board package **esp32 by Espressif 3.3.13**. Do not update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32S3 Dev Module**.
-2. Tools menu: **Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)**. If the Serial Monitor stays blank, **USB CDC On Boot → Enabled**. Use a data USB-C cable.
+1. Arduino IDE 2, board package **esp32 by Espressif 3.3.13**. Do not update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32 Dev Module**.
+2. Tools menu: **Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)** (the sketch is close to the default limit). Use a data USB cable, not a charge-only one.
 3. Libraries: NimBLE-Arduino 2.5.2, PubSubClient 2.8, ArduinoJson 7.4.3.
 4. Copy `gateway/secrets.example.h` to `gateway/secrets.h` and fill it in: Wi-Fi name and password, AWS endpoint and the three certificates (`aws/apply-evan-output.sh` fills in the AWS part). Never commit `secrets.h`.
-5. `FAKE_READINGS` in `gateway/config.h` must be `0` (1 only for testing AWS without a station).
-6. The Serial Monitor (115200) prints a status line every 10 s: Wi-Fi, MQTT, and the connected stations.
+5. `FAKE_READINGS` in `gateway/config.h` must be `0` (1 only for testing AWS without a node).
+6. The Serial Monitor (115200) prints a status line every 10 s: Wi-Fi, MQTT, and the connected nodes.
 
 ### Cloud app (`cloud/`)
 
@@ -166,27 +168,27 @@ Everything runs in Evan's AWS account, region **us-east-2** (the university orga
 
 ## API summary
 
-Full parameters, responses and status codes: **[docs/api.md](docs/api.md)**. Protected routes need the token from `POST /api/auth` in the `X-Auth` header and answer 401 without it.
+Full parameters, responses, error messages and status codes: **[docs/api.md](docs/api.md)**. Protected routes need the token from `POST /api/auth` in the `X-Auth` header and answer 401 without it. `:id` is the device ID (`PLANT-01`, `PLANT-02`).
 
 | Method | Path | Token | What it does |
 |---|---|---|---|
 | POST | `/api/users` | no | Create an account (password stored as a bcrypt hash) |
 | POST | `/api/auth` | no | Log in; returns a token |
-| GET | `/api/devices` | yes | The user's stations, each with its newest reading |
-| POST | `/api/devices` | yes | Register a station (`PLANT-` and two digits) |
-| GET | `/api/devices/:id/readings?limit=` | yes | A station's newest readings (owner only, up to 100) |
-| POST | `/api/devices/:id/command` | yes | Send `{"cmd":"mode","mode":"auto"\|"manual"}`, `{"cmd":"pump","on":true,"sec":1–15}` (`sec` defaults to the saved `doseSec`) or `{"cmd":"pump","on":false}` to that station only (owner only). 202 with `sentAt`; 400 bad command; 404 not your station; 502 AWS IoT publish failed |
-| PUT | `/api/devices/:id/settings` | yes | Save any of `soilMin` (0–100), `doseSec` (1–15), `tempMax` (0–60) in MongoDB and send them to the station. 200 with `published: true`, or `published: false` and a `warning` if the station couldn't be reached; 400 bad value |
-| POST | `/api/assistant` | yes | Ask the AI assistant about your stations (read-only); see below |
+| GET | `/api/devices` | yes | The user's rooms, each with its newest reading |
+| POST | `/api/devices` | yes | Register a room node (`deviceId` and a name such as "Room 1") |
+| GET | `/api/devices/:id/readings?limit=` | yes | A room's newest readings (owner only, up to 100) |
+| POST | `/api/devices/:id/command` | yes | `{"cmd":"mode","mode":"auto"\|"manual"}` or `{"cmd":"fan","on":true\|false}` (a fan command switches to manual), to that room only (owner only). 202 with `sentAt`; 400 bad command; 404 not your room; 502 AWS IoT publish failed |
+| PUT | `/api/devices/:id/settings` | yes | Save `tempMax` (0–50 °C) and/or `humMax` (0–100 %) in MongoDB and send them to the node. 200 with `published: true`, or `published: false` and a `warning` if the node couldn't be reached; 400 bad value |
+| POST | `/api/assistant` | yes | Ask the AI assistant about your rooms (read-only); see below |
 
 ## AI device assistant (extra credit)
 
-The **Assistant** page (`assistant.html`) answers questions about the logged-in user's stations, such as "Has PLANT-02 been watered today?" or "Which plant is drier?".
+The **Assistant** page (`assistant.html`) answers questions about the logged-in user's rooms, such as "Which room is warmer?" or "Is the fan in Room 2 running, and why?".
 
 - **LLM:** Claude, model `claude-opus-5-5`, through the Anthropic API (`@anthropic-ai/sdk`, low effort), called from `cloud/routes/assistant.js` on the server only; the key (`ANTHROPIC_API_KEY`) never reaches the browser.
-- **How data is supplied:** for each question, `POST /api/assistant` first loads the user's stations and settings from MongoDB and each station's **last 20 readings** from DynamoDB (with ISO times), then puts them as one JSON block (`<station_data>…</station_data>`) in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that data, to name the station by ID and name and quote its numbers, and to say plainly when the data can't answer the question. A station whose readings can't be loaded is sent with a `readingsError`, so Claude says its data is unavailable.
+- **How data is supplied:** for each question, `POST /api/assistant` first loads the user's rooms and thresholds from MongoDB and each room's **last 20 readings** from DynamoDB (with ISO times), then puts them as one JSON block (`<station_data>…</station_data>`) in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that data, to name the room and quote its numbers, and to say plainly when the data can't answer the question (for example last month's temperature, which isn't in the data). A room whose readings can't be loaded is sent with a `readingsError`, so Claude says its data is unavailable.
 - **Read-only:** Claude gets no tools, so it can only produce text; the route only reads MongoDB and DynamoDB. Changes go through the normal authenticated dashboard controls.
-- **Safety and errors:** the request uses the API's server-side refusal fallback (`fallbacks: "default"`); if the answer is still a refusal, the user gets a polite "can't answer that" message instead of an error.
+- **Refusals and errors:** the request uses the API's server-side refusal fallback (`fallbacks: "default"`); if the answer is still a refusal, the user gets a polite "can't answer that" message.
 
 | Request | Response |
 |---|---|
@@ -194,14 +196,14 @@ The **Assistant** page (`assistant.html`) answers questions about the logged-in 
 | Missing or too-long question | 400 `{"error": "Ask a question of 1 to 500 characters"}` |
 | No or bad token | 401 |
 | Claude API busy, overloaded, timed out, unreachable or rejected the request | 502 with a message the page shows |
-| `ANTHROPIC_API_KEY` missing or not accepted | 503 `{"error": "The assistant is not configured"}` (or `…not configured correctly`) |
+| `ANTHROPIC_API_KEY` missing or not accepted | 503 |
 
 ## Team
 
 | Member | Contributions |
 |---|---|
-| Rafael | Station and gateway firmware, AWS scripts, API, website, AI assistant, documentation |
+| Rafael | Node and gateway firmware, AWS scripts, API, website, AI assistant, documentation |
 | Evan | AWS account owner: ran the AWS setup and auto-deploy scripts in CloudShell, AWS console views |
-| Peter | Hardware: identified the nice!nano v2, built and debugged the milestone station (DHT sensor) |
+| Peter | Hardware: identified the nice!nano v2, built and debugged the first DHT sensor node |
 
 Percentages per area are in the contribution table in [docs/report.md](docs/report.md).
