@@ -202,7 +202,7 @@ curl "http://localhost:3000/api/devices/PLANT-01/readings?limit=10" -H "X-Auth: 
 
 Sends one command to one room node: switch between automatic and manual control, or turn its fan on or off. Only the node's owner can send it.
 
-**How it reaches exactly one room:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32-S3 gateway subscribes to `irrigation/+/command`, takes the node ID from the topic, and writes the JSON over BLE only to the connected node with that name. A command to `PLANT-02` (Room 2) never reaches `PLANT-01` (Room 1).
+**How it reaches exactly one room:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32 gateway subscribes to `irrigation/+/command`, takes the node ID from the topic, and writes the JSON over BLE only to the connected node with that name. A command to `PLANT-02` (Room 2) never reaches `PLANT-01` (Room 1).
 
 **Headers:** `X-Auth: <token>`
 
