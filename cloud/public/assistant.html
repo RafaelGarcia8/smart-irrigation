@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant · Smart Irrigation</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/assistant.css">
+  <script src="js/api.js"></script>
+  <script src="js/assistant.js"></script>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="index.html">Smart Irrigation</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a id="authLink" href="login.html">Log in</a>
+  </nav>
+  <main class="assistant">
+    <h1>Ask about your stations</h1>
+    <p class="muted">
+      The assistant reads your stations' latest readings and settings, then asks Claude (Anthropic's AI model)
+      to answer from that data only. It can't change anything: use the <a href="dashboard.html">dashboard</a> controls for that.
+    </p>
+
+    <section id="transcript" class="transcript" aria-live="polite" aria-label="Conversation">
+      <p class="muted empty">Ask a question below, or try one of the examples.</p>
+    </section>
+
+    <div class="examples" aria-label="Example questions">
+      <button type="button" class="example">How dry is PLANT-01?</button>
+      <button type="button" class="example">Has PLANT-02 watered today?</button>
+      <button type="button" class="example">What will the weather be tomorrow?</button>
+    </div>
+
+    <form id="askForm" class="ask" novalidate>
+      <label for="question" class="visually-hidden">Your question</label>
+      <input id="question" name="question" maxlength="500" autocomplete="off" required
+             placeholder="Ask about soil, pump, mode, or settings…">
+      <button type="submit" id="askBtn">Ask</button>
+    </form>
+    <p id="error" class="error" role="alert"></p>
+  </main>
+</body>
+</html>

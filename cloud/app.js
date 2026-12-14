@@ -10,6 +10,7 @@ app.use(express.urlencoded({ extended: false }));  // form bodies → req.body
 
 app.use("/api", require("./routes/users"));        // /api/users, /api/auth
 app.use("/api", require("./routes/devices"));      // /api/devices/...
+app.use("/api", require("./routes/assistant"));    // /api/assistant (read-only AI chat)
 
 // Anything that throws ends up here as JSON instead of an HTML error page
 app.use(function (err, req, res, next) {
