@@ -1,5 +1,8 @@
-// gateway.ino: ESP32-S3 gateway firmware
-// (Arduino IDE board package "esp32" 3.3.13, board "ESP32S3 Dev Module"; do NOT update the package to 4.x).
+// gateway.ino: ESP32 gateway firmware
+// (Arduino IDE board package "esp32" 3.3.13; do NOT update the package to 4.x. The project's gateway
+// is a classic ESP32 DevKit, board "ESP32 Dev Module"; the same code also builds for "ESP32S3 Dev
+// Module". Tools → Partition Scheme → "Huge APP (3MB No OTA/1MB SPIFFS)": BLE + Wi-Fi + TLS together
+// are about 1.2–1.7 MB, more than the default 1.3 MB app partition can be relied on to hold.)
 //
 // What it does, every pass of loop():
 //   1. keeps Wi-Fi and MQTT (AWS IoT Core, TLS on port 8883) connected, retrying every 5 s
