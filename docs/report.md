@@ -324,7 +324,7 @@ Percentages are not agreed yet. Each column must total 100 %.
 - nRF Connect for Mobile (Nordic Semiconductor), used to test node BLE
 - Thermistor Beta (B parameter) equation used for Room 2's temperature: <https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation>
 - Arduino CLI, used to compile the firmware: <https://arduino.github.io/arduino-cli/>
-- ELEGOO UNO R3 "Most Complete Starter Kit": source of the DHT11 module, thermistor, PN2222, 1N4007, DC motor, SG90 servo and Power Supply Module, and of the kit tutorial's wiring for them. TODO: add the link to the kit tutorial used, and datasheet links for the PN2222, the SG90 and the thermistor (to confirm its 10 kΩ and B = 3950 values)
+- ELEGOO UNO R3 "Most Complete Starter Kit": source of the DHT11 module, thermistor, PN2222, 1N4007, DC motor, SG90 servo and Power Supply Module. TODO: add a link to the kit's tutorial if its wiring was followed, and datasheet links for the PN2222, the SG90 and the thermistor (to confirm its 10 kΩ and B = 3950 values)
 
 **Cloud and web**
 - AWS IoT Core developer guide: <https://docs.aws.amazon.com/iot/latest/developerguide/>
