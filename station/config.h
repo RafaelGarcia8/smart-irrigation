@@ -1,50 +1,106 @@
 // station/config.h: settings for ONE room node of the two-room smart ventilation system.
-// Both rooms run the identical station.ino and this identical file; ONLY DEVICE_ID differs:
-//   room 1 → "PLANT-01", room 2 → "PLANT-02". (The PLANT-xx names predate the switch from
-//   irrigation to ventilation; they stay because the gateway, AWS topics and website use them.)
+// Both rooms run the same station.ino. The ONLY line to change between the two boards is ROOM:
 //
-// Board: nice!nano v2, built in the Arduino IDE as "Adafruit Feather nRF52840 Express"
-// (Adafruit nRF52 core 1.7.0). Pin numbers are FEATHER Arduino numbers; the nice!nano's
-// printed pad label is given next to each. Wiring: station/WIRING.md.
-// Libraries: ArduinoJson 7, "DHT sensor library" by Adafruit (+ Adafruit Unified Sensor).
+//   ROOM 1 → "PLANT-01": DHT11 (temperature + humidity), DC motor fan through a PN2222
+//                        (or just an LED on the same pin, if the motor isn't wired)
+//   ROOM 2 → "PLANT-02": NTC thermistor (temperature only), SG90 servo as a vent flap
+//
+// (The PLANT-xx names predate the switch from irrigation to ventilation; they stay because the
+// gateway, the AWS topics and the website use them.)
+//
+// Board: nRF52840 Pro Micro (nice!nano v2 compatible), built in the Arduino IDE as
+// "Adafruit Feather nRF52840 Express" (Adafruit nRF52 core 1.7.0). Pin numbers below are the
+// FEATHER's Arduino numbers; next to each is the pad label printed on the nice!nano and the nRF
+// port name. Each one was checked against the core's variants/feather_nrf52840_express/variant.cpp.
+// Wiring, step by step: station/WIRING.md.
+// Libraries: ArduinoJson 7; room 1 also needs "DHT sensor library" by Adafruit (+ Adafruit Unified
+// Sensor). Room 2 needs no extra library (the servo pulse comes from the core's hardware PWM).
 #pragma once
 
-#define DEVICE_ID "PLANT-01"   // "PLANT-02" for the second room; also the BLE name the gateway looks for
+// ---------------------------------------------------------------- which room is this board?
+#ifndef ROOM
+#define ROOM 1                 // 1 = PLANT-01 (DHT11 + fan), 2 = PLANT-02 (thermistor + vent servo)
+#endif
+
+// Names for the choices below (don't change)
+#define SENSOR_DHT11 1         // temperature + humidity
+#define SENSOR_NTC   2         // temperature only (thermistor)
+#define OUTPUT_FAN   1         // on/off pin: motor through a PN2222, or an LED standing in for it
+#define OUTPUT_VENT  2         // servo: closed angle = off, open angle = on
+
+#if ROOM == 1
+  #define DEVICE_ID   "PLANT-01"   // also the BLE name the gateway looks for
+  #define SENSOR_TYPE SENSOR_DHT11
+  #define OUTPUT_TYPE OUTPUT_FAN
+#elif ROOM == 2
+  #define DEVICE_ID   "PLANT-02"
+  #define SENSOR_TYPE SENSOR_NTC
+  #define OUTPUT_TYPE OUTPUT_VENT
+#else
+  #error "ROOM must be 1 or 2 (station/config.h)"
+#endif
+
+// What the telemetry says in "out", and whether this room has a humidity value at all
+#define OUT_NAME     (OUTPUT_TYPE == OUTPUT_VENT ? "vent" : "fan")
+#define HAS_HUMIDITY (SENSOR_TYPE == SENSOR_DHT11)
 
 // BLE UUIDs from docs/interfaces.md (the same on every node and in the gateway; never change)
 #define SERVICE_UUID   "b04ee475-168d-455e-b815-bfc12dccbb47"
 #define TELEMETRY_UUID "0c360fcc-a1fa-4951-808f-1bc7d79a6503"
 #define COMMAND_UUID   "3116ec59-c25b-470f-b257-720b4eb163c2"
 
-// ---------------------------------------------------------------- pins (nice!nano as Feather)
-const int VCC_EN_PIN   = 25;   // internal P0.13: switches the nice!nano's VCC pad, which powers the DHT11.
-const int VCC_ON_LEVEL = HIGH; // HIGH = VCC on (if VCC measures 0 V, try LOW; docs/peter-board-tasks.md 1a)
-const int DHT_PIN      = 12;   // pad 008 (P0.08): DHT11 data
-#define DHT_TYPE DHT11         // blue case = DHT11 (white = DHT22)
-
-// The fan output. By default an LED stands in for the fan: pad 006 (P0.06), red LED → 330 Ω → GND.
-// A real 5 V fan/motor goes on the SAME pin through a driver, never straight from the pin:
-//   pin → 1 kΩ → PN2222 base; 10 kΩ base → GND (keeps it off while booting); emitter → GND;
-//   collector → fan −; fan + → a SEPARATE 5 V rail (breadboard power module);
-//   1N4007 across the fan, stripe to +5 V; module GND joined to board GND. Never join 3.3 V and 5 V.
-const int FAN_PIN      = 11;
-
-// Lit while the node is in MANUAL mode. RAFAEL: CONFIRM this pad is free on your board.
-// Pad 011 (P0.11, Feather "SCL", unused here) = pin 23; the other free choice is pad 024 = pin 1.
-const int MODE_LED_PIN = 23;
+// ---------------------------------------------------------------- pins
+//                                  Arduino   nice!nano pad   nRF name   used for
+// Both rooms:
+const int VCC_EN_PIN     = 25;   // 25        (no pad)        P0.13      switches the 3.3 V "VCC" pad that powers the sensor
+const int VCC_ON_LEVEL   = HIGH; //                                      HIGH = VCC on (if VCC measures 0 V, try LOW)
+const int OUTPUT_PIN     = 11;   // 11        "006"           P0.06      room 1: fan driver (PN2222 base resistor) or LED
+                                 //                                      room 2: servo signal (orange wire)
+const int STATUS_LED_PIN = 23;   // 23        "011"           P0.11      status LED: lit while the node is in MANUAL mode
+// Room 1 only:
+const int DHT_PIN        = 12;   // 12        "008"           P0.08      DHT11 data
+#define DHT_TYPE DHT11           // blue case = DHT11 (white = DHT22)
+// Room 2 only:
+const int THERM_PIN      = 18;   // 18 (A4)   "002"           P0.02/AIN0 thermistor divider midpoint (analog input)
+// Do not use pad "004" for anything analog (battery divider on the nice!nano), and keep
+// pads "115"/"010"/"009" free: the Feather build drives P1.15 as its red LED and P0.09/P0.10 are NFC.
 
 // Seeed XIAO nRF52840 alternative (board "Seeed XIAO nRF52840"); replace the pins above with:
-//   VCC_EN_PIN = -1 (3V3 is always on), DHT_PIN = D2, FAN_PIN = D9, MODE_LED_PIN = D8
+//   VCC_EN_PIN = -1 (3V3 is always on), DHT_PIN = D2, OUTPUT_PIN = D9, STATUS_LED_PIN = D8, THERM_PIN = A0
+
+// ---------------------------------------------------------------- room 2: thermistor
+// Circuit: VCC (3.3 V) ── 10 kΩ ──┬── NTC ── GND      (the junction ┬ goes to THERM_PIN)
+// Warmer → the NTC's resistance drops → the pin voltage drops.
+const float THERM_SUPPLY_V   = 3.3;      // voltage at the top of the divider (the VCC pad)
+const float THERM_R_FIXED    = 10000.0;  // the fixed resistor, Ω
+const float THERM_R_NOMINAL  = 10000.0;  // NTC resistance at 25 °C, Ω (the kit's part is 10 kΩ)
+const float THERM_BETA       = 3950.0;   // NTC B constant (kit part ≈ 3950)
+const float THERM_OFFSET_C   = 0.0;      // add this to the result to match a reference thermometer
+const int   THERM_SAMPLES    = 8;        // ADC readings averaged per sample (takes well under 1 ms)
+// A reading outside this window is a fault, not a temperature: pin near 0 V = thermistor shorted
+// (or the 10 kΩ missing), pin near 3.3 V = thermistor unplugged/open.
+const float THERM_MIN_FRACTION = 0.03;   // of THERM_SUPPLY_V (≈ 0.1 V; a 10 k NTC only gets there above ~125 °C)
+const float THERM_MAX_FRACTION = 0.97;   // (≈ 3.2 V; only below about −40 °C)
+const float THERM_MIN_C = -20.0;         // plausible room range; anything outside is treated as a fault
+const float THERM_MAX_C = 80.0;
+
+// ---------------------------------------------------------------- room 2: vent servo (SG90)
+const int VENT_CLOSED_ANGLE = 0;         // degrees, flap shut  ("fan":0)
+const int VENT_OPEN_ANGLE   = 90;        // degrees, flap open  ("fan":1). Swap or adjust to suit your flap.
+const unsigned long SERVO_MOVE_MS = 700; // the signal stays on this long per move, then is switched off
+const int SERVO_MIN_US = 544;            // pulse length for 0°, µs   (same values as the Arduino Servo
+const int SERVO_MAX_US = 2400;           // pulse length for 180°, µs  library, which suit the SG90)
 
 // ---------------------------------------------------------------- behaviour
-const unsigned long SAMPLE_MS = 5000;   // read temperature + humidity and report every 5 s
+const unsigned long SAMPLE_MS = 5000;   // read the sensor and report every 5 s
 const unsigned long MIN_GAP_MS = 150;   // shortest gap between two notifications (don't flood the gateway)
 
 // AUTO rule defaults (changed at run time by {"cmd":"settings",...}; kept in RAM, not saved):
-//   fan ON  when temp >= tempMax              OR  hum >= humMax
-//   fan OFF when temp <= tempMax − TEMP_HYST  AND hum <= humMax − HUM_HYST
-//   in between the two bands the fan keeps its state, so it doesn't flicker around a threshold.
+//   room 1: fan ON  when temp >= tempMax              OR  hum >= humMax
+//           fan OFF when temp <= tempMax − TEMP_HYST  AND hum <= humMax − HUM_HYST
+//   room 2: vent OPEN when temp >= tempMax, CLOSED when temp <= tempMax − TEMP_HYST (no humidity)
+//   in between the two bands the output keeps its state, so it doesn't chatter around a threshold.
 const float TEMP_MAX_DEFAULT = 26.0;    // °C (settings range 0–50)
-const float HUM_MAX_DEFAULT  = 60.0;    // % relative humidity (settings range 0–100)
+const float HUM_MAX_DEFAULT  = 60.0;    // % relative humidity (settings range 0–100), room 1 only
 const float TEMP_HYST        = 1.0;     // °C
 const float HUM_HYST         = 5.0;     // %
