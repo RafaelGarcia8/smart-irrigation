@@ -15,20 +15,20 @@
     <a id="authLink" href="login.html">Log in</a>
   </nav>
   <main>
-    <h1>Your stations</h1>
-    <p class="muted">Updates every 5 seconds. Buttons send a command to the station; the card changes only when the station reports the new state.</p>
+    <h1>Your rooms</h1>
+    <p class="muted">Updates every 5 seconds. Buttons send a command to the room's node; the card changes only when the node reports the new state.</p>
     <p id="error" class="error" role="alert"></p>
-    <div id="cards"><p class="muted">Loading your stations…</p></div>
+    <div id="cards"><p class="muted">Loading your rooms…</p></div>
 
     <section class="panel">
-      <h2>Add a station</h2>
-      <p class="muted">Use the ID the station advertises over Bluetooth, like PLANT-01.</p>
+      <h2>Add a room</h2>
+      <p class="muted">Use the ID the room's node advertises over Bluetooth, like PLANT-01.</p>
       <form id="addForm" novalidate>
-        <label for="deviceId">Station ID</label>
+        <label for="deviceId">Node ID</label>
         <input id="deviceId" name="deviceId" required pattern="PLANT-[0-9]{2}" placeholder="PLANT-01">
         <label for="stationName">Name (optional)</label>
-        <input id="stationName" name="stationName" maxlength="40" placeholder="Basil">
-        <button type="submit" id="addBtn">Add station</button>
+        <input id="stationName" name="stationName" maxlength="40" placeholder="Room 1">
+        <button type="submit" id="addBtn">Add room</button>
         <p id="addError" class="error" role="alert"></p>
       </form>
     </section>
