@@ -107,10 +107,10 @@ button:disabled { opacity: 0.6; cursor: default; }
   main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
 }
 
-/* Dashboard: readings, reported state and device controls (mobile first) */
+/* Dashboard: room readings, reported state and fan controls (mobile first) */
 .readings { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .status-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.status.on { background: #cfe8ff; }
+.status.on { background: #cfe8ff; }   /* fan running */
 .status.manual { background: var(--warn-bg); }
 
 .controls { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
@@ -124,7 +124,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .control-label { font-weight: 600; width: 100%; }
 .controls button, .settings button { min-height: 44px; }   /* big enough to tap on a phone */
 .control-row button { flex: 1 1 auto; }
-.sec-input { width: 5em; min-height: 44px; }
+.hint { font-size: 0.9rem; margin: -4px 0 12px; }
 button.secondary { color: var(--green); background: var(--white); border: 1px solid var(--green); }
 
 /* Auto / Manual switch: the highlighted half is the mode the station reports */
