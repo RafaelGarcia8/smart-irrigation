@@ -1,16 +1,17 @@
-// lib/iot.js: sends one command to one plant station through AWS IoT Core.
+// lib/iot.js: sends one command to one room node through AWS IoT Core.
 //
-// How a command reaches exactly one station (command routing):
-//   1. The API (routes/devices.js) checks the user owns the station, validates the command,
-//      and calls publishCommand("PLANT-02", {...}).
+// How a command reaches exactly one room (command routing):
+//   1. The API (routes/devices.js) checks the user owns the node, validates the command,
+//      and calls publishCommand("PLANT-02", {"cmd":"fan","on":true}).
 //   2. We publish the JSON over HTTPS to the MQTT topic named by the device ID:
 //      irrigation/PLANT-02/command. The device ID is part of the topic, not the payload,
-//      so the message can only be meant for that one station.
+//      so the message can only be meant for that one node. (The "irrigation" topic prefix and
+//      PLANT-xx IDs predate the switch to ventilation and were kept so AWS needed no changes.)
 //   3. The ESP32-S3 gateway is subscribed to irrigation/+/command over MQTT/TLS. When a message
 //      arrives it reads the middle part of the topic (PLANT-02).
-//   4. The gateway writes the JSON to the BLE command characteristic of the connected station
-//      whose BLE name matches (PLANT-02) and to no other station, so PLANT-01 never sees it.
-//   5. The station acts on it and immediately sends a new reading, which the dashboard polls
+//   4. The gateway writes the JSON to the BLE command characteristic of the connected node
+//      whose BLE name matches (PLANT-02) and to no other node, so Room 1's fan never changes.
+//   5. The node acts on it and immediately sends a new reading, which the dashboard polls
 //      to show the state the device actually reports.
 const { IoTDataPlaneClient, PublishCommand } = require("@aws-sdk/client-iot-data-plane");
 

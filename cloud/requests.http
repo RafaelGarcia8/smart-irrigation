@@ -19,12 +19,12 @@ Content-Type: application/json
 ###
 @token = paste-the-token-here
 
-### Add a station
+### Add a room node (IDs stay PLANT-xx; the room is the name)
 POST {{api}}/devices
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"deviceId":"PLANT-01","name":"Basil"}
+{"deviceId":"PLANT-01","name":"Room 1"}
 
 ### Latest reading (needs AWS: works after `aws configure` with Evan's account)
 GET {{api}}/devices/PLANT-01/readings?limit=1
@@ -39,7 +39,14 @@ Content-Type: application/json
 
 {"username":"demo","password":"wrong"}
 
-### List stations (each has soilMin, doseSec, tempMax and latest or readingsError)
+### Add the second room
+POST {{api}}/devices
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"deviceId":"PLANT-02","name":"Room 2"}
+
+### List rooms (each has tempMax, humMax and latest or readingsError)
 GET {{api}}/devices
 X-Auth: {{token}}
 
@@ -50,42 +57,56 @@ X-Auth: {{token}}
 
 {"cmd":"mode","mode":"manual"}
 
-### Command: run the pump/output for 5 s (leave out sec to use the station's doseSec)
+### Command: fan on in Room 1 (the node switches itself to manual)
 POST {{api}}/devices/PLANT-01/command
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"cmd":"pump","on":true,"sec":5}
+{"cmd":"fan","on":true}
 
-### Command: stop the pump/output
+### Command: fan off in Room 1
 POST {{api}}/devices/PLANT-01/command
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"cmd":"pump","on":false}
+{"cmd":"fan","on":false}
 
-### Command: back to automatic control
+### Command: Room 1 back to automatic control
 POST {{api}}/devices/PLANT-01/command
 Content-Type: application/json
 X-Auth: {{token}}
 
 {"cmd":"mode","mode":"auto"}
 
-### Bad command: sec out of range, must be 400
+### Command: fan on in Room 2 only (Room 1 must not change)
+POST {{api}}/devices/PLANT-02/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"fan","on":true}
+
+### Old pump command: must be 400 (the command is fan)
 POST {{api}}/devices/PLANT-01/command
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"cmd":"pump","on":true,"sec":60}
+{"cmd":"pump","on":true,"sec":5}
+
+### Extra field on a fan command: must be 400
+POST {{api}}/devices/PLANT-01/command
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"cmd":"fan","on":true,"sec":5}
 
 ### Settings through the command endpoint: must be 400 (use PUT .../settings)
 POST {{api}}/devices/PLANT-01/command
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"cmd":"settings","soilMin":35}
+{"cmd":"settings","tempMax":26}
 
-### Command to a station you don't own (or that doesn't exist): must be 404
+### Command to a node you don't own (or that doesn't exist): must be 404
 POST {{api}}/devices/PLANT-99/command
 Content-Type: application/json
 X-Auth: {{token}}
@@ -98,23 +119,30 @@ Content-Type: application/json
 
 {"cmd":"mode","mode":"auto"}
 
-### Settings: soil station (200; "published": false with a warning if AWS IoT can't be reached)
+### Settings: both thresholds (200; "published": false with a warning if AWS IoT can't be reached)
 PUT {{api}}/devices/PLANT-01/settings
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"soilMin":40,"doseSec":6}
+{"tempMax":27.5,"humMax":65}
 
-### Settings: temperature station
+### Settings: lower Room 2's temperature threshold so its fan turns on
+PUT {{api}}/devices/PLANT-02/settings
+Content-Type: application/json
+X-Auth: {{token}}
+
+{"tempMax":20}
+
+### Bad settings: out of range, must be 400
 PUT {{api}}/devices/PLANT-01/settings
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"tempMax":30.5}
+{"tempMax":80}
 
-### Bad settings: unknown field, must be 400
+### Bad settings: old soil field, must be 400
 PUT {{api}}/devices/PLANT-01/settings
 Content-Type: application/json
 X-Auth: {{token}}
 
-{"name":"Basil","soilMin":40}
+{"soilMin":40}

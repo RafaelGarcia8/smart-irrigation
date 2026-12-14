@@ -1,8 +1,11 @@
 # API documentation
 
 The Express app in `cloud/` serves the web pages and a JSON API under `/api`.
-Accounts and stations are stored in MongoDB Atlas (Mongoose). Sensor readings are stored in DynamoDB by the AWS IoT rule; the API only reads them.
-Commands and settings go to a station by publishing to its AWS IoT topic `irrigation/<id>/command` (`cloud/lib/iot.js`).
+The application is **two-room smart ventilation**: each room has a node that measures temperature and humidity and runs a fan automatically, and the website shows and controls each room.
+Accounts and room nodes are stored in MongoDB Atlas (Mongoose). Sensor readings are stored in DynamoDB by the AWS IoT rule; the API only reads them.
+Commands and settings go to a node by publishing to its AWS IoT topic `irrigation/<id>/command` (`cloud/lib/iot.js`).
+
+**Names and IDs:** node IDs are `PLANT-01` and `PLANT-02`, and the MQTT topics start with `irrigation/`. Both predate the switch from irrigation to ventilation and were kept so the BLE names, the IoT rule and the Lambda permissions didn't have to change. The room is the node's `name` (for example `Room 1`, `Room 2`). In the API a "station" (in error messages) and a "node" are the same thing.
 
 | Where it runs | Base URL |
 |---|---|
@@ -15,12 +18,12 @@ Commands and settings go to a station by publishing to its AWS IoT topic `irriga
 |---|---|---|---|---|
 | POST | `/api/users` | no | Create an account | 201 |
 | POST | `/api/auth` | no | Log in and get a token | 200 |
-| GET | `/api/devices` | yes | The user's stations, each with its newest reading | 200 |
-| POST | `/api/devices` | yes | Register a station | 201 |
-| GET | `/api/devices/:id/readings` | yes | A station's newest readings | 200 |
-| POST | `/api/devices/:id/command` | yes | Switch auto/manual or run/stop the output | 202 |
-| PUT | `/api/devices/:id/settings` | yes | Change `soilMin`, `doseSec`, `tempMax` and send them to the station | 200 |
-| POST | `/api/assistant` | yes | Ask the AI device assistant about your stations (read-only) | 200 |
+| GET | `/api/devices` | yes | The user's room nodes, each with its newest reading | 200 |
+| POST | `/api/devices` | yes | Register a room node | 201 |
+| GET | `/api/devices/:id/readings` | yes | A node's newest readings | 200 |
+| POST | `/api/devices/:id/command` | yes | Switch auto/manual or turn the fan on/off | 202 |
+| PUT | `/api/devices/:id/settings` | yes | Change the fan thresholds `tempMax`, `humMax` and send them to the node | 200 |
+| POST | `/api/assistant` | yes | Ask the AI device assistant about your rooms (read-only) | 200 |
 
 ## Conventions
 
@@ -33,10 +36,10 @@ Commands and settings go to a station by publishing to its AWS IoT topic `irriga
 |---|---|
 | 200 | OK, the body is the result |
 | 201 | Created |
-| 202 | Accepted: the command was handed to AWS IoT; the station hasn't confirmed it yet |
-| 400 | Something is wrong with the request (missing or unknown field, value out of range, bad station ID, name taken) |
+| 202 | Accepted: the command was handed to AWS IoT; the node hasn't confirmed it yet |
+| 400 | Something is wrong with the request (missing or unknown field, value out of range, bad node ID, ID already registered) |
 | 401 | No token, a bad token, or a wrong username or password |
-| 404 | The station doesn't exist or belongs to another user |
+| 404 | The node doesn't exist or belongs to another user |
 | 500 | Server error (`{"error": "Server error"}`), for example the database can't be reached |
 | 502 | AWS IoT refused or couldn't take a command, so it never reached the gateway; or the Claude API failed (assistant) |
 | 503 | The assistant isn't configured (no API key, or the key was rejected) |
@@ -101,29 +104,29 @@ curl -X POST http://localhost:3000/api/auth \
 
 ## GET /api/devices
 
-The logged-in user's stations sorted by station ID, each with its newest reading from DynamoDB.
+The logged-in user's room nodes sorted by ID, each with its newest reading from DynamoDB.
 
 **Headers:** `X-Auth: <token>`
 
-**Response 200:** an array (empty if the user has no stations).
+**Response 200:** an array (empty if the user has no nodes).
 
 ```json
 [
   {
     "deviceId": "PLANT-01",
-    "name": "Basil",
-    "soilMin": 35,
-    "doseSec": 5,
-    "tempMax": 28,
+    "name": "Room 1",
+    "tempMax": 26,
+    "humMax": 60,
     "latest": {
       "deviceId": "PLANT-01",
-      "ts": 1795200000000,
+      "ts": 1797231251000,
       "id": "PLANT-01",
-      "soil": 41,
+      "temp": 24.1,
+      "hum": 55,
       "mode": "auto",
-      "pump": 0,
-      "led": 1,
-      "soilMin": 35
+      "fan": 0,
+      "tempMax": 26,
+      "humMax": 60
     }
   }
 ]
@@ -131,13 +134,14 @@ The logged-in user's stations sorted by station ID, each with its newest reading
 
 | Field | Meaning |
 |---|---|
-| `deviceId` | Station ID, `PLANT-` and two digits |
-| `name` | The name the user gave it |
-| `soilMin` | Soil moisture % below which the station waters (default 35) |
-| `doseSec` | Seconds of pumping per watering (default 5) |
-| `tempMax` | Temperature station: the output turns on above this °C (default 28) |
-| `latest` | The newest reading (see [Reading](#reading)), or `null` if the station hasn't sent one yet |
-| `readingsError` | Only present if DynamoDB couldn't be reached: `"Readings are unavailable right now"`. `latest` is then `null`, and the station list still loads |
+| `deviceId` | Node ID, `PLANT-` and two digits |
+| `name` | The room name the user gave it, for example `Room 1` |
+| `tempMax` | Saved threshold: in auto mode the fan turns on at or above this temperature, °C (default 26) |
+| `humMax` | Saved threshold: in auto mode the fan turns on at or above this relative humidity, % (default 60) |
+| `latest` | The newest reading (see [Reading](#reading)), or `null` if the node hasn't sent one yet |
+| `readingsError` | Only present if DynamoDB couldn't be reached: `"Readings are unavailable right now"`. `latest` is then `null`, and the list still loads |
+
+`tempMax`/`humMax` here are what the website saved; `latest.tempMax`/`latest.humMax` are what the node reports it is using. Older documents from the irrigation version may still hold `soilMin`/`doseSec` in MongoDB; they are never returned.
 
 **Responses:** 200, or 401 (see [Conventions](#conventions)).
 
@@ -147,7 +151,7 @@ curl http://localhost:3000/api/devices -H "X-Auth: $TOKEN"
 
 ## POST /api/devices
 
-Registers a station to the logged-in user. Station IDs are unique across all users, so a station belongs to exactly one account.
+Registers a room node to the logged-in user. IDs are unique across all users, so a node belongs to exactly one account.
 
 **Headers:** `X-Auth: <token>`
 
@@ -155,14 +159,14 @@ Registers a station to the logged-in user. Station IDs are unique across all use
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `deviceId` | string | yes | Must match `PLANT-` and two digits, for example `PLANT-01`. It must be the same as the station's `DEVICE_ID` in `station/config.h` |
-| `name` | string | no | Defaults to the station ID |
+| `deviceId` | string | yes | Must match `PLANT-` and two digits, for example `PLANT-01`. It must be the same as the node's `DEVICE_ID` in `station/config.h` |
+| `name` | string | no | The room, for example `Room 1`. Defaults to the ID |
 
 **Responses**
 
 | Code | Body |
 |---|---|
-| 201 | The new station: `{"_id": "…", "deviceId": "PLANT-01", "name": "Basil", "owner": "demo", "soilMin": 35, "doseSec": 5, "tempMax": 28, "__v": 0}` |
+| 201 | The new node: `{"_id": "…", "deviceId": "PLANT-01", "name": "Room 1", "owner": "demo", "tempMax": 26, "humMax": 60, "__v": 0}` |
 | 400 | `{"error": "Station IDs look like PLANT-01"}` |
 | 400 | `{"error": "That station is already registered"}` |
 | 401 | See [Conventions](#conventions) |
@@ -170,12 +174,12 @@ Registers a station to the logged-in user. Station IDs are unique across all use
 ```bash
 curl -X POST http://localhost:3000/api/devices \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"deviceId":"PLANT-01","name":"Basil"}'
+  -d '{"deviceId":"PLANT-01","name":"Room 1"}'
 ```
 
 ## GET /api/devices/:id/readings
 
-A station's newest readings, newest first. Only the station's owner can read them.
+A node's newest readings, newest first. Only the node's owner can read them.
 
 **Headers:** `X-Auth: <token>`
 
@@ -187,7 +191,7 @@ A station's newest readings, newest first. Only the station's owner can read the
 |---|---|
 | 200 | An array of [readings](#reading), newest first (empty if there are none yet) |
 | 401 | See [Conventions](#conventions) |
-| 404 | `{"error": "Station not found"}`: no such station, or it belongs to someone else |
+| 404 | `{"error": "Station not found"}`: no such node, or it belongs to someone else |
 | 500 | `{"error": "Server error"}`: DynamoDB couldn't be reached |
 
 ```bash
@@ -196,40 +200,42 @@ curl "http://localhost:3000/api/devices/PLANT-01/readings?limit=10" -H "X-Auth: 
 
 ## POST /api/devices/:id/command
 
-Sends one command to one station: switch between automatic and manual control, or run or stop its output (the pump; the LED on the temperature station). Only the station's owner can send it.
+Sends one command to one room node: switch between automatic and manual control, or turn its fan on or off. Only the node's owner can send it.
 
-**How it reaches exactly one station:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32-S3 gateway subscribes to `irrigation/+/command`, takes the station ID from the topic, and writes the JSON over BLE only to the connected station with that name. A command to `PLANT-02` never reaches `PLANT-01`.
+**How it reaches exactly one room:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32-S3 gateway subscribes to `irrigation/+/command`, takes the node ID from the topic, and writes the JSON over BLE only to the connected node with that name. A command to `PLANT-02` (Room 2) never reaches `PLANT-01` (Room 1).
 
 **Headers:** `X-Auth: <token>`
 
-**Path parameter:** `id`, the station ID (`PLANT-` and two digits).
+**Path parameter:** `id`, the node ID (`PLANT-` and two digits).
 
-**Body:** exactly one of these (the formats in `docs/interfaces.md`). Fields not listed are rejected, and the API rebuilds the command from the checked fields, so nothing else is forwarded.
+**Body:** exactly one of these. Fields not listed are rejected, and the API rebuilds the command from the checked fields, so nothing else is forwarded.
 
-| Body | What the station does |
+| Body | What the node does |
 |---|---|
-| `{"cmd":"mode","mode":"auto"}` | Back to automatic (sensor) control |
-| `{"cmd":"mode","mode":"manual"}` | Manual control: output stays off until a `pump` command |
-| `{"cmd":"pump","on":true,"sec":5}` | Runs the output for `sec` seconds (whole number, 1 to 15) and switches to manual. If `sec` is left out, the station's saved `doseSec` is used |
-| `{"cmd":"pump","on":false}` | Stops the output now |
+| `{"cmd":"mode","mode":"auto"}` | Back to automatic control: re-checks its thresholds at once and sets the fan from the sensor readings |
+| `{"cmd":"mode","mode":"manual"}` | Manual control: the fan keeps its current state until a `fan` command |
+| `{"cmd":"fan","on":true}` | Turns the fan on and switches to manual |
+| `{"cmd":"fan","on":false}` | Turns the fan off and switches to manual |
 
-Settings aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
+A `fan` command switches the node to manual: **the node does that itself**; the API sends only the fan command. The fan then stays as commanded until `{"cmd":"mode","mode":"auto"}`.
 
-**Response 202:** AWS IoT accepted the command. This doesn't mean the station has acted on it yet: the station sends a new reading right after any change, so the dashboard confirms the command by polling [GET /api/devices](#get-apidevices) until the station's `latest.mode` / `latest.pump` (or `latest.led`) shows it.
+Thresholds aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
+
+**Response 202:** AWS IoT accepted the command. This doesn't mean the node has acted on it yet: the node sends a new reading right after any change, so the dashboard confirms the command by polling [GET /api/devices](#get-apidevices) until the node's `latest.mode` / `latest.fan` shows it.
 
 ```json
 {
   "deviceId": "PLANT-01",
-  "command": { "cmd": "pump", "on": true, "sec": 5 },
+  "command": { "cmd": "fan", "on": true },
   "topic": "irrigation/PLANT-01/command",
-  "sentAt": 1797228819997
+  "sentAt": 1797231251501
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `deviceId` | The station the command was sent to |
-| `command` | The exact JSON published (with `sec` filled in from `doseSec` if it was left out) |
+| `deviceId` | The node the command was sent to |
+| `command` | The exact JSON published |
 | `topic` | The MQTT topic it was published to |
 | `sentAt` | When the API published it, ms since 1970. Readings with a later `ts` were sent after the command |
 
@@ -239,63 +245,62 @@ Settings aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevicesid
 |---|---|
 | 202 | See above |
 | 400 | `{"error": "Station IDs look like PLANT-01"}` |
-| 400 | `{"error": "cmd must be \"mode\" or \"pump\""}` (also for a missing or non-JSON body: `Send a JSON command, …`) |
+| 400 | `{"error": "cmd must be \"mode\" or \"fan\""}` (also for a missing body; a non-object body gets `Send a JSON command, …`) |
 | 400 | `{"error": "mode must be \"auto\" or \"manual\""}` |
 | 400 | `{"error": "on must be true or false"}` |
-| 400 | `{"error": "sec must be a whole number of seconds from 1 to 15"}` |
-| 400 | `{"error": "A mode command has only cmd and mode"}` (likewise `A pump-on command has only cmd, on and sec`, `A pump-off command has only cmd and on`) |
+| 400 | `{"error": "A mode command has only cmd and mode"}` or `{"error": "A fan command has only cmd and on"}` |
+| 400 | `{"error": "There is no pump: the command is {\"cmd\":\"fan\",\"on\":true\|false}"}` for the old `"cmd":"pump"` |
 | 400 | `{"error": "Change settings with PUT /api/devices/:id/settings"}` for `"cmd":"settings"` |
 | 401 | See [Conventions](#conventions) |
-| 404 | `{"error": "Station not found"}`: no such station, or it belongs to someone else |
+| 404 | `{"error": "Station not found"}`: no such node, or it belongs to someone else |
 | 500 | `{"error": "Server error"}`: MongoDB couldn't be reached |
 | 502 | `{"error": "Could not reach the station's gateway (AWS IoT publish failed)"}`: the command was not sent. The server log says why (for example `IOT_ENDPOINT` not set or no publish permission) |
 
-A 202 can still mean the station never gets the command (gateway or station offline: AWS IoT has no one to deliver it to). That is why the dashboard waits for the station's own reading instead of assuming the change happened.
+A 202 can still mean the node never gets the command (gateway or node offline: AWS IoT has no one to deliver it to). That is why the dashboard waits for the node's own reading instead of assuming the change happened.
 
 ```bash
 curl -i -X POST http://localhost:3000/api/devices/PLANT-01/command \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"cmd":"mode","mode":"manual"}'
+  -d '{"cmd":"fan","on":true}'
 ```
 
 ## PUT /api/devices/:id/settings
 
-Changes a station's automatic-control settings. Only the station's owner can change them. The API saves them in MongoDB first, then publishes `{"cmd":"settings", …}` with only the fields given to `irrigation/<id>/command` (same route to the station as a command).
+Changes a room node's automatic fan thresholds. In auto mode the node turns the fan on when the temperature reaches `tempMax` **or** the humidity reaches `humMax`, and off again once both are back below (with a small hysteresis on the node). Only the node's owner can change them. The API saves them in MongoDB first, then publishes `{"cmd":"settings", …}` with only the fields given to `irrigation/<id>/command` (same route to the node as a command).
 
 **Headers:** `X-Auth: <token>`
 
-**Path parameter:** `id`, the station ID.
+**Path parameter:** `id`, the node ID.
 
-**Body:** at least one of these, nothing else. Numbers must be JSON numbers, not strings.
+**Body:** at least one of these, nothing else. Values must be JSON numbers (decimals allowed), not strings.
 
 | Field | Type | Range | Meaning |
 |---|---|---|---|
-| `soilMin` | whole number | 0 to 100 | Soil station: waters when soil moisture % drops below this |
-| `doseSec` | whole number | 1 to 15 | Soil station: seconds of pumping per watering |
-| `tempMax` | number | 0 to 60 | Temperature station: the output turns on above this °C |
+| `tempMax` | number | 0 to 50 | Fan turns on at or above this temperature, °C |
+| `humMax` | number | 0 to 100 | Fan turns on at or above this relative humidity, % |
 
-**Response 200, sent to the station:**
+**Response 200, sent to the node:**
 
 ```json
 {
-  "device": { "deviceId": "PLANT-01", "name": "Basil", "soilMin": 40, "doseSec": 5, "tempMax": 30.5 },
+  "device": { "deviceId": "PLANT-01", "name": "Room 1", "tempMax": 27.5, "humMax": 65 },
   "published": true
 }
 ```
 
-Published to `irrigation/PLANT-01/command`: `{"cmd":"settings","soilMin":40,"tempMax":30.5}`.
+Published to `irrigation/PLANT-01/command`: `{"cmd":"settings","tempMax":27.5,"humMax":65}`.
 
-**Response 200, saved but not sent:** the settings are stored (and show in `GET /api/devices`), but AWS IoT refused the publish, so the station is still using its old values. Saving them again once the station is online sends them.
+**Response 200, saved but not sent:** the thresholds are stored (and show in `GET /api/devices`), but AWS IoT refused the publish, so the node is still using its old values. Saving them again once the node is online sends them.
 
 ```json
 {
-  "device": { "deviceId": "PLANT-01", "name": "Basil", "soilMin": 35, "doseSec": 7, "tempMax": 28 },
+  "device": { "deviceId": "PLANT-01", "name": "Room 1", "tempMax": 25, "humMax": 60 },
   "published": false,
-  "warning": "Settings saved, but the station couldn't be reached. Save them again when it's online."
+  "warning": "Settings saved, but the room node couldn't be reached. Save them again when it's online."
 }
 ```
 
-Both are 200 because the request itself worked (the settings were saved); `published` says whether the station was sent them. As with commands, the dashboard confirms by polling `GET /api/devices` until `latest.soilMin` / `latest.doseSec` / `latest.tempMax` match.
+Both are 200 because the request itself worked (the thresholds were saved); `published` says whether the node was sent them. As with commands, the dashboard confirms by polling `GET /api/devices` until `latest.tempMax` / `latest.humMax` match.
 
 **Responses**
 
@@ -303,26 +308,25 @@ Both are 200 because the request itself worked (the settings were saved); `publi
 |---|---|
 | 200 | See above (`published` true or false) |
 | 400 | `{"error": "Station IDs look like PLANT-01"}` |
-| 400 | `{"error": "Send at least one of soilMin, doseSec, tempMax"}` (also for an empty body; a non-object body gets `Send a JSON object with …`) |
-| 400 | `{"error": "Unknown setting: name. Allowed: soilMin, doseSec, tempMax"}` |
-| 400 | `{"error": "soilMin must be a whole number from 0 to 100"}` |
-| 400 | `{"error": "doseSec must be a whole number of seconds from 1 to 15"}` |
-| 400 | `{"error": "tempMax must be a number from 0 to 60 (°C)"}` |
+| 400 | `{"error": "Send at least one of tempMax, humMax"}` (also for an empty body; a non-object body gets `Send a JSON object with tempMax and/or humMax`) |
+| 400 | `{"error": "Unknown setting: soilMin. Allowed: tempMax, humMax"}` |
+| 400 | `{"error": "tempMax must be a number from 0 to 50 (°C)"}` |
+| 400 | `{"error": "humMax must be a number from 0 to 100 (%)"}` |
 | 401 | See [Conventions](#conventions) |
-| 404 | `{"error": "Station not found"}`: no such station, or it belongs to someone else |
+| 404 | `{"error": "Station not found"}`: no such node, or it belongs to someone else |
 | 500 | `{"error": "Server error"}`: MongoDB couldn't be reached; nothing was saved or sent |
 
 ```bash
 curl -X PUT http://localhost:3000/api/devices/PLANT-01/settings \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"soilMin":40,"doseSec":6}'
+  -d '{"tempMax":27.5,"humMax":65}'
 ```
 
 ## POST /api/assistant
 
-The AI device assistant (extra credit). Answers a question about the logged-in user's stations using their real data. Implemented in `cloud/routes/assistant.js`.
+The AI device assistant (extra credit). Answers a question about the logged-in user's rooms using their real data. Implemented in `cloud/routes/assistant.js`.
 
-**How it works:** the API first loads the user's stations from MongoDB (ID, name, `soilMin`, `doseSec`, `tempMax`) and each station's **last 20 readings** from DynamoDB (newest first, with ISO times). It sends that JSON together with the question to **Claude (`claude-opus-5-5`, Anthropic)** through the `@anthropic-ai/sdk` package, with a fixed system prompt that tells it to answer only from that data, name the station by ID and name, and say plainly when the data doesn't support an answer. Only the user's own stations are sent. If a station's readings can't be loaded, it is sent with a `readingsError` so the answer can say its data is unavailable.
+**How it works:** the API first loads the user's room nodes from MongoDB (ID, room name, `tempMax`, `humMax`) and each node's **last 20 readings** (temperature, humidity, mode, fan state, thresholds) from DynamoDB (newest first, with ISO times). It sends that JSON together with the question to **Claude (`claude-opus-5-5`, Anthropic)** through the `@anthropic-ai/sdk` package, with a fixed system prompt that tells it to answer only from that data, name the room by name and ID, and say plainly when the data doesn't support an answer. Only the user's own nodes are sent. If a node's readings can't be loaded, it is sent with a `readingsError` so the answer can say its data is unavailable.
 
 **Read-only:** the route only reads MongoDB and DynamoDB, and Claude gets no tools, so it can't send commands or change settings. Changes go through [POST /api/devices/:id/command](#post-apidevicesidcommand) and [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
 
@@ -338,7 +342,7 @@ The AI device assistant (extra credit). Answers a question about the logged-in u
 
 ```json
 {
-  "answer": "PLANT-01 (Basil) last reported 41% soil moisture at 14:02:05, above its soilMin of 35, so it isn't watering. It's in auto mode with the pump off.",
+  "answer": "Room 2 (PLANT-02) is warmer: 27.3 °C at 14:02:05, against 24.1 °C in Room 1 (PLANT-01). Room 2's fan is on because it is in auto mode and 27.3 °C is above its tempMax of 26 °C.",
   "devices": ["PLANT-01", "PLANT-02"],
   "model": "claude-opus-5-5"
 }
@@ -347,7 +351,7 @@ The AI device assistant (extra credit). Answers a question about the logged-in u
 | Field | Meaning |
 |---|---|
 | `answer` | Claude's plain-text answer. If Claude declines a question, this is a polite "can't answer that" message instead of an error |
-| `devices` | The station IDs whose data was sent with the question (empty if the user has none) |
+| `devices` | The node IDs whose data was sent with the question (empty if the user has none) |
 | `model` | The model that actually answered, as reported by the Claude API |
 
 **Responses**
@@ -367,14 +371,14 @@ The server log records only the error class and status, never the key or the pro
 ```bash
 curl -X POST http://localhost:3000/api/assistant \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"question":"Does PLANT-02 need water?"}'
+  -d '{"question":"Which room is warmer, and is the fan in Room 2 running?"}'
 ```
 
 ---
 
 ## Reading
 
-One item in the DynamoDB table `Readings` (partition key `deviceId`, sort key `ts`). The station sends the JSON over BLE, the gateway publishes it unchanged to `irrigation/<id>/telemetry`, and the IoT rule adds `deviceId` and `ts` before saving it:
+One item in the DynamoDB table `Readings` (partition key `deviceId`, sort key `ts`). The node sends the JSON over BLE every 5 s and right after any change, the gateway publishes it unchanged to `irrigation/<id>/telemetry`, and the IoT rule adds `deviceId` and `ts` before saving it:
 
 ```sql
 SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'
@@ -382,21 +386,19 @@ SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'
 
 | Field | Type | Set by | Meaning |
 |---|---|---|---|
-| `deviceId` | string | IoT rule | Station ID, taken from the MQTT topic |
+| `deviceId` | string | IoT rule | Node ID, taken from the MQTT topic |
 | `ts` | number | IoT rule | When AWS received it, in milliseconds since 1970 |
-| `id` | string | station | Station ID, from `DEVICE_ID` |
-| `temp` | number | station | Milestone temperature station: temperature, °C |
-| `hum` | number | station | Milestone temperature station: relative humidity, % |
-| `tempMax` | number | station | Milestone temperature station: the LED turns on above this temperature (°C, default 28.0) |
-| `soil` | number | station | Soil moisture, 0 (dry) to 100 (wet) % (soil stations) |
-| `mode` | string | station | `auto` or `manual` |
-| `pump` | number | station | 1 while the pump runs, else 0 |
-| `led` | number | station | Milestone output: 1 when it's hotter than `tempMax` (temperature station) or the soil is below `soilMin` (soil station) |
-| `soilMin` | number | station | The threshold the station is using |
-| `water` | number | station | Water left in the jar, % (final version) |
-| `doseSec` | number | station | Pump seconds per watering (final version) |
+| `id` | string | node | Node ID, from `DEVICE_ID` |
+| `temp` | number | node | Room temperature, °C |
+| `hum` | number | node | Room relative humidity, % |
+| `mode` | string | node | `auto` or `manual` |
+| `fan` | number | node | 1 while the fan (or the LED standing in for it) is on, else 0 |
+| `tempMax` | number | node | The temperature threshold the node is using, °C |
+| `humMax` | number | node | The humidity threshold the node is using, % |
 
-The dashboard marks a station "Offline?" when its newest reading is more than 30 seconds old.
+The rule stores every field, so older items from the irrigation milestone (`soil`, `pump`, `led`, `soilMin`, …) may still be in the table.
+
+The dashboard marks a room "Offline?" when its newest reading is more than 30 seconds old.
 
 ## Planned for the final version
 
@@ -404,7 +406,7 @@ These aren't built yet.
 
 | Method | Path | What it will do |
 |---|---|---|
-| DELETE | `/api/devices/:id` | Remove a station from the account |
+| DELETE | `/api/devices/:id` | Remove a room node from the account |
 
 ## Trying it
 
