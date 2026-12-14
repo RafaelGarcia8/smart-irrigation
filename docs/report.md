@@ -36,19 +36,19 @@ Each node runs `station/station.ino`, configured by `station/config.h`. Both roo
 |---|---|---|
 | Board | nice!nano v2 (nRF52840), built as Adafruit Feather nRF52840 Express | TODO(second-node) |
 | Sensor | DHT11: temperature (°C) and relative humidity (%) | DHT11 (TODO(second-node): confirm) |
-| Output 1 | Fan, TODO(fan): real 5 V fan with a driver, or an LED standing in | same |
-| Output 2 | Mode LED (automatic or manual) | same |
+| Output 1 | Fan output on pin 11: a red LED stands in for the fan by default; a real 5 V fan can go on the same pin through a PN2222 driver (TODO(fan): which one is built) | same |
+| Output 2 | Mode LED, lit while the node is in manual mode | same |
 
-**Control logic.** `loop()` never blocks (no `delay()`); timers are `millis()` comparisons, so BLE commands are handled within one pass.
+**Control logic.** `loop()` never blocks (no `delay()`); timers are `millis()` comparisons. Each pass calls `serviceCommand()`, `sampleIfDue()` and `reportIfChanged()`.
 
-- *Reading:* temperature and humidity every 5 s. The nRF52 cores compile with `-ffast-math`, so `isnan()` can't detect a failed DHT read; the firmware checks the NaN bit pattern and rejects all-zero reads instead of reporting them.
-- *Automatic mode:* the fan turns **on** when `temp ≥ tempMax` **or** `hum ≥ humMax`, and turns **off** only when `temp ≤ tempMax − 1 °C` **and** `hum ≤ humMax − 5 %`. Between those bands it keeps its state. This hysteresis stops the fan from switching on and off every reading when a value hovers at the threshold. Defaults: `tempMax` 26 °C, `humMax` 60 %.
-- *Manual mode:* the fan holds the last fan command. A `fan` command switches the node to manual.
-- *Back to auto:* `{"cmd":"mode","mode":"auto"}` returns control to the sensors, and the node re-evaluates the thresholds at once instead of waiting for the next reading.
-- *Settings:* `{"cmd":"settings","tempMax":…,"humMax":…}` changes the thresholds, which the node keeps.
-- *Reporting:* a full reading every 5 s and immediately after any change (fan, mode, thresholds), so the website can confirm a command within about a second.
-
-TODO(firmware): check this section against the final node firmware (function names, mode LED meaning, whether thresholds survive a power cycle).
+- *Reading* (`sampleIfDue()` every `SAMPLE_MS` = 5 s → `readDht()`): the DHT11 is powered from the nice!nano's switched VCC pad (pin 25 driven on). A reading counts only if it is real: the nRF52 cores compile with `-ffast-math`, so `isnan()` is always false and `isBadFloat()` checks the bit pattern instead; all-zero results of a failed read and values outside the sensor's range are rejected too. After a failed read, `temp` and `hum` are reported as `null`.
+- *Automatic mode* (`autoControl()`): the fan turns **on** when `temp ≥ tempMax` **or** `hum ≥ humMax`, and turns **off** only when `temp ≤ tempMax − TEMP_HYST` (1 °C) **and** `hum ≤ humMax − HUM_HYST` (5 %). Between those bands it keeps its state. This hysteresis stops the fan from switching on and off every reading when a value hovers at the threshold. Without a good reading the fan goes off (fail safe: never act on missing data). Defaults: `tempMax` 26 °C, `humMax` 60 %.
+- *Fan and mode outputs:* `setFan()` drives the fan pin and remembers the state; `setMode()` changes the mode and lights the mode LED in manual. Every change triggers an immediate report.
+- *Manual mode:* the fan stays as the last command set it (no timer). A `fan` command switches the node to manual by itself; `{"cmd":"mode","mode":"manual"}` keeps the fan's current state.
+- *Back to auto:* `{"cmd":"mode","mode":"auto"}` returns control to the sensors, and `setMode()` re-applies the rule at once instead of waiting for the next reading.
+- *Commands:* the Bluefruit write callback `onCommand()` runs in the BLE task, so it only copies the JSON into a buffer and raises a flag; `serviceCommand()` in `loop()` passes it to `handleCommand()`, which parses it and acts only if every field is valid (a command with a missing or out-of-range field is ignored as a whole and the reason printed on the Serial Monitor). This is the same hand-off pattern as the gateway's BLE → MQTT queue.
+- *Settings* (`applySettings()`): `{"cmd":"settings","tempMax":…,"humMax":…}`, either or both, `tempMax` 0–50 °C and `humMax` 0–100 %. The thresholds are kept in RAM only: after a power cycle the node starts again with the defaults from `config.h`, while the website still shows the values saved in MongoDB until they are sent again.
+- *Reporting* (`sendTelemetry()`): a full reading every 5 s, and `reportIfChanged()` sends one right after any change (fan, mode, thresholds), at most every `MIN_GAP_MS` (150 ms), so the website can confirm a command within about a second. `onConnect()` sends a reading as soon as the gateway connects.
 
 Telemetry format (`docs/interfaces.md`):
 
@@ -66,10 +66,12 @@ Arduino pin numbers with the board set to Feather nRF52840 Express:
 |---|---|---|---|
 | DHT11 data | 008 | 12 | DHT11 data |
 | Switched VCC | P0.13 (internal) | 25 | Driven on to power the DHT11 from the VCC pin |
-| Fan | TODO(fan) | TODO(fan) | TODO(fan): MOSFET/transistor gate with gate resistor and pull-down, flyback diode across the fan, 5 V supply; or an LED with a 330 Ω resistor |
-| Mode LED | TODO(fan) | TODO(fan) | LED with a 330 Ω resistor to GND |
+| Fan output (`FAN_PIN`) | 006 | 11 | Default: red LED → 330 Ω → GND, standing in for the fan |
+| Mode LED (`MODE_LED_PIN`) | 011 | 23 | LED → 220–330 Ω → GND, lit in manual. TODO: confirm pad 011 is free on the board; if not, pad 024 = pin 1 |
 
-The 3.3 V logic rail and any 5 V fan rail share only ground. TODO: circuit diagram image in `docs/img/`. TODO(second-node): Room 2's pins if its board differs.
+**Real 5 V fan (optional, same pin 11):** pin → 1 kΩ → PN2222 base, 10 kΩ from base to GND (keeps the fan off while booting), emitter → GND, collector → fan −, fan + → a separate 5 V rail from a breadboard power module, 1N4007 across the fan with the stripe to +5 V, and the module's GND joined to the board's GND. TODO(fan): say which was built (LED or real fan).
+
+The DHT11 gets 3.3 V only, and the 3.3 V logic rail and any 5 V fan rail share only ground; a fan never connects straight to a pin. Full step-by-step wiring: `station/WIRING.md`. TODO: circuit diagram image in `docs/img/`. TODO(second-node): Room 2's pins if its board differs.
 
 ### 2.3 Gateway and BLE
 
@@ -106,10 +108,8 @@ The Express 5 app (`cloud/app.js`) serves the static pages and a JSON API under 
 | PUT | `/api/devices/:id/settings` | yes | Save and send `tempMax`, `humMax` |
 | POST | `/api/assistant` | yes | AI assistant (read-only) |
 
-- **Command endpoint** (`POST /api/devices/:id/command`, `cloud/routes/devices.js`): checks the device ID format and that the room belongs to the logged-in user (404 `Station not found` otherwise), then validates the body strictly. It accepts exactly `{"cmd":"mode","mode":"auto"|"manual"}` or `{"cmd":"fan","on":true|false}`; unknown fields, wrong types and settings sent here get a 400 with a specific message. The API rebuilds the command from the checked fields, so nothing else is forwarded, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers **202 Accepted** with `{deviceId, command, topic, sentAt}`, because the node hasn't confirmed yet, or **502** when the AWS IoT publish fails.
-- **Settings endpoint** (`PUT /api/devices/:id/settings`): accepts at least one of `tempMax` (0–50 °C) and `humMax` (0–100 %), as JSON numbers and nothing else (400 otherwise), saves them on the room's MongoDB document first, then publishes `{"cmd":"settings", …}` with only the given fields. It answers 200 with `published: true`, or 200 with `published: false` and a `warning` when the thresholds were saved but AWS IoT refused the publish, so the dashboard can tell the user to save again once the room is online.
-
-TODO(merge): check the field names, ranges and messages above against the re-scoped `docs/api.md`.
+- **Command endpoint** (`POST /api/devices/:id/command`, `cloud/routes/devices.js`): checks the device ID format and that the room belongs to the logged-in user (404 `Station not found` otherwise), then validates the body strictly. It accepts exactly `{"cmd":"mode","mode":"auto"|"manual"}` or `{"cmd":"fan","on":true|false}`; anything else gets a 400 with a specific message, for example `cmd must be "mode" or "fan"`, `on must be true or false`, `A fan command has only cmd and on`, `There is no pump: …` for the old pump command, or `Change settings with PUT /api/devices/:id/settings`. The node switches itself to manual on a fan command; the API sends only the fan command. The API rebuilds the command from the checked fields, so nothing else is forwarded, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers **202 Accepted** with `{deviceId, command, topic, sentAt}`, because the node hasn't confirmed yet, or **502** when the AWS IoT publish fails.
+- **Settings endpoint** (`PUT /api/devices/:id/settings`): accepts at least one of `tempMax` (0–50 °C) and `humMax` (0–100 %), as JSON numbers (decimals allowed) and nothing else (400 otherwise, for example `Send at least one of tempMax, humMax`, `Unknown setting: soilMin. Allowed: tempMax, humMax`, `tempMax must be a number from 0 to 50 (°C)`, `humMax must be a number from 0 to 100 (%)`), saves them on the room's MongoDB document first, then publishes `{"cmd":"settings", …}` with only the given fields. It answers 200 with `published: true`, or 200 with `published: false` and a `warning` when the thresholds were saved but AWS IoT refused the publish, so the dashboard can tell the user to save again once the room is online.
 
 ### 2.6 Accounts and authentication
 
@@ -153,7 +153,8 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | File | Description |
 |---|---|
 | `station/station.ino` | Node firmware: DHT11 reading with failed-read rejection, automatic fan control with hysteresis, manual mode, back to auto, BLE service, command parsing, telemetry every 5 s and after every change |
-| `station/config.h` | Per-node settings: `DEVICE_ID`, BLE UUIDs, pins, default thresholds |
+| `station/config.h` | Per-node settings: `DEVICE_ID`, BLE UUIDs, pins (with the real-fan driver wiring in comments), sample interval, default thresholds and hysteresis |
+| `station/WIRING.md` | Step-by-step wiring for both room nodes, safety rules, optional real 5 V fan driver |
 | `gateway/gateway.ino` | Gateway firmware: BLE scan and connections to two nodes, queue from BLE to MQTT, telemetry publishing, command routing by device ID, Wi-Fi/MQTT reconnects, status line |
 | `gateway/config.h` | Gateway constants: BLE UUIDs, Thing name, `MAX_STATIONS`, retry and scan intervals, `FAKE_READINGS` test switch |
 | `gateway/secrets.example.h` | Template for the git-ignored `secrets.h` (Wi-Fi, AWS endpoint, certificates) |
@@ -196,7 +197,7 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | `docs/demo-video.md`, `docs/pitch-video.md` | Video scripts |
 | `docs/milestone-video.md`, `docs/evan-deploy-setup.md`, `docs/peter-hardware-context.md`, `docs/peter-board-tasks.md` | Milestone video script, auto-deploy setup and hardware handoff notes from the irrigation phase |
 
-TODO(merge): recheck this table against `git ls-tree -r --name-only` of the final branch.
+The table matches the merged tree (`final/integration`).
 
 ## 4. Results
 
