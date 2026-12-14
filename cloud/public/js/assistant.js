@@ -1,5 +1,5 @@
 // js/assistant.js: chat page for the AI device assistant.
-// The page only sends the question; the server (routes/assistant.js) loads the user's real station
+// The page only sends the question; the server (routes/assistant.js) loads the user's real room
 // data and gives it to Claude. Messages are added with textContent, so an answer can never inject HTML.
 
 function el(tag, className, text) {
@@ -45,7 +45,7 @@ async function ask(question) {
   document.querySelectorAll("#askForm button, .example").forEach(function (b) { b.disabled = true; });
   addMessage("user", question);
   input.value = "";
-  const pending = addMessage("bot pending", "Checking your stations…");
+  const pending = addMessage("bot pending", "Checking your rooms…");
 
   try {
     const reply = await api("/assistant", { method: "POST", body: JSON.stringify({ question: question }) });
