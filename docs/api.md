@@ -2,6 +2,7 @@
 
 The Express app in `cloud/` serves the web pages and a JSON API under `/api`.
 Accounts and stations are stored in MongoDB Atlas (Mongoose). Sensor readings are stored in DynamoDB by the AWS IoT rule; the API only reads them.
+Commands and settings go to a station by publishing to its AWS IoT topic `irrigation/<id>/command` (`cloud/lib/iot.js`).
 
 | Where it runs | Base URL |
 |---|---|
@@ -17,6 +18,8 @@ Accounts and stations are stored in MongoDB Atlas (Mongoose). Sensor readings ar
 | GET | `/api/devices` | yes | The user's stations, each with its newest reading | 200 |
 | POST | `/api/devices` | yes | Register a station | 201 |
 | GET | `/api/devices/:id/readings` | yes | A station's newest readings | 200 |
+| POST | `/api/devices/:id/command` | yes | Switch auto/manual or run/stop the output | 202 |
+| PUT | `/api/devices/:id/settings` | yes | Change `soilMin`, `doseSec`, `tempMax` and send them to the station | 200 |
 
 ## Conventions
 
@@ -29,10 +32,12 @@ Accounts and stations are stored in MongoDB Atlas (Mongoose). Sensor readings ar
 |---|---|
 | 200 | OK, the body is the result |
 | 201 | Created |
-| 400 | Something is wrong with the request body (missing field, bad station ID, name taken) |
+| 202 | Accepted: the command was handed to AWS IoT; the station hasn't confirmed it yet |
+| 400 | Something is wrong with the request (missing or unknown field, value out of range, bad station ID, name taken) |
 | 401 | No token, a bad token, or a wrong username or password |
 | 404 | The station doesn't exist or belongs to another user |
 | 500 | Server error (`{"error": "Server error"}`), for example the database can't be reached |
+| 502 | AWS IoT refused or couldn't take a command, so it never reached the gateway |
 
 Every protected route answers 401 in two cases:
 
@@ -107,6 +112,7 @@ The logged-in user's stations sorted by station ID, each with its newest reading
     "name": "Basil",
     "soilMin": 35,
     "doseSec": 5,
+    "tempMax": 28,
     "latest": {
       "deviceId": "PLANT-01",
       "ts": 1795200000000,
@@ -126,7 +132,8 @@ The logged-in user's stations sorted by station ID, each with its newest reading
 | `deviceId` | Station ID, `PLANT-` and two digits |
 | `name` | The name the user gave it |
 | `soilMin` | Soil moisture % below which the station waters (default 35) |
-| `doseSec` | Seconds of pumping per watering (default 5; used in the final version) |
+| `doseSec` | Seconds of pumping per watering (default 5) |
+| `tempMax` | Temperature station: the output turns on above this °C (default 28) |
 | `latest` | The newest reading (see [Reading](#reading)), or `null` if the station hasn't sent one yet |
 | `readingsError` | Only present if DynamoDB couldn't be reached: `"Readings are unavailable right now"`. `latest` is then `null`, and the station list still loads |
 
@@ -153,7 +160,7 @@ Registers a station to the logged-in user. Station IDs are unique across all use
 
 | Code | Body |
 |---|---|
-| 201 | The new station: `{"_id": "…", "deviceId": "PLANT-01", "name": "Basil", "owner": "demo", "soilMin": 35, "doseSec": 5, "__v": 0}` |
+| 201 | The new station: `{"_id": "…", "deviceId": "PLANT-01", "name": "Basil", "owner": "demo", "soilMin": 35, "doseSec": 5, "tempMax": 28, "__v": 0}` |
 | 400 | `{"error": "Station IDs look like PLANT-01"}` |
 | 400 | `{"error": "That station is already registered"}` |
 | 401 | See [Conventions](#conventions) |
@@ -183,6 +190,130 @@ A station's newest readings, newest first. Only the station's owner can read the
 
 ```bash
 curl "http://localhost:3000/api/devices/PLANT-01/readings?limit=10" -H "X-Auth: $TOKEN"
+```
+
+## POST /api/devices/:id/command
+
+Sends one command to one station: switch between automatic and manual control, or run or stop its output (the pump; the LED on the temperature station). Only the station's owner can send it.
+
+**How it reaches exactly one station:** the API publishes the command JSON to the AWS IoT topic `irrigation/<id>/command`. The ESP32-S3 gateway subscribes to `irrigation/+/command`, takes the station ID from the topic, and writes the JSON over BLE only to the connected station with that name. A command to `PLANT-02` never reaches `PLANT-01`.
+
+**Headers:** `X-Auth: <token>`
+
+**Path parameter:** `id`, the station ID (`PLANT-` and two digits).
+
+**Body:** exactly one of these (the formats in `docs/interfaces.md`). Fields not listed are rejected, and the API rebuilds the command from the checked fields, so nothing else is forwarded.
+
+| Body | What the station does |
+|---|---|
+| `{"cmd":"mode","mode":"auto"}` | Back to automatic (sensor) control |
+| `{"cmd":"mode","mode":"manual"}` | Manual control: output stays off until a `pump` command |
+| `{"cmd":"pump","on":true,"sec":5}` | Runs the output for `sec` seconds (whole number, 1 to 15) and switches to manual. If `sec` is left out, the station's saved `doseSec` is used |
+| `{"cmd":"pump","on":false}` | Stops the output now |
+
+Settings aren't sent here: use [PUT /api/devices/:id/settings](#put-apidevicesidsettings).
+
+**Response 202:** AWS IoT accepted the command. This doesn't mean the station has acted on it yet: the station sends a new reading right after any change, so the dashboard confirms the command by polling [GET /api/devices](#get-apidevices) until the station's `latest.mode` / `latest.pump` (or `latest.led`) shows it.
+
+```json
+{
+  "deviceId": "PLANT-01",
+  "command": { "cmd": "pump", "on": true, "sec": 5 },
+  "topic": "irrigation/PLANT-01/command",
+  "sentAt": 1797228819997
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `deviceId` | The station the command was sent to |
+| `command` | The exact JSON published (with `sec` filled in from `doseSec` if it was left out) |
+| `topic` | The MQTT topic it was published to |
+| `sentAt` | When the API published it, ms since 1970. Readings with a later `ts` were sent after the command |
+
+**Responses**
+
+| Code | Body |
+|---|---|
+| 202 | See above |
+| 400 | `{"error": "Station IDs look like PLANT-01"}` |
+| 400 | `{"error": "cmd must be \"mode\" or \"pump\""}` (also for a missing or non-JSON body: `Send a JSON command, …`) |
+| 400 | `{"error": "mode must be \"auto\" or \"manual\""}` |
+| 400 | `{"error": "on must be true or false"}` |
+| 400 | `{"error": "sec must be a whole number of seconds from 1 to 15"}` |
+| 400 | `{"error": "A mode command has only cmd and mode"}` (likewise `A pump-on command has only cmd, on and sec`, `A pump-off command has only cmd and on`) |
+| 400 | `{"error": "Change settings with PUT /api/devices/:id/settings"}` for `"cmd":"settings"` |
+| 401 | See [Conventions](#conventions) |
+| 404 | `{"error": "Station not found"}`: no such station, or it belongs to someone else |
+| 500 | `{"error": "Server error"}`: MongoDB couldn't be reached |
+| 502 | `{"error": "Could not reach the station's gateway (AWS IoT publish failed)"}`: the command was not sent. The server log says why (for example `IOT_ENDPOINT` not set or no publish permission) |
+
+A 202 can still mean the station never gets the command (gateway or station offline: AWS IoT has no one to deliver it to). That is why the dashboard waits for the station's own reading instead of assuming the change happened.
+
+```bash
+curl -i -X POST http://localhost:3000/api/devices/PLANT-01/command \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"cmd":"mode","mode":"manual"}'
+```
+
+## PUT /api/devices/:id/settings
+
+Changes a station's automatic-control settings. Only the station's owner can change them. The API saves them in MongoDB first, then publishes `{"cmd":"settings", …}` with only the fields given to `irrigation/<id>/command` (same route to the station as a command).
+
+**Headers:** `X-Auth: <token>`
+
+**Path parameter:** `id`, the station ID.
+
+**Body:** at least one of these, nothing else. Numbers must be JSON numbers, not strings.
+
+| Field | Type | Range | Meaning |
+|---|---|---|---|
+| `soilMin` | whole number | 0 to 100 | Soil station: waters when soil moisture % drops below this |
+| `doseSec` | whole number | 1 to 15 | Soil station: seconds of pumping per watering |
+| `tempMax` | number | 0 to 60 | Temperature station: the output turns on above this °C |
+
+**Response 200, sent to the station:**
+
+```json
+{
+  "device": { "deviceId": "PLANT-01", "name": "Basil", "soilMin": 40, "doseSec": 5, "tempMax": 30.5 },
+  "published": true
+}
+```
+
+Published to `irrigation/PLANT-01/command`: `{"cmd":"settings","soilMin":40,"tempMax":30.5}`.
+
+**Response 200, saved but not sent:** the settings are stored (and show in `GET /api/devices`), but AWS IoT refused the publish, so the station is still using its old values. Saving them again once the station is online sends them.
+
+```json
+{
+  "device": { "deviceId": "PLANT-01", "name": "Basil", "soilMin": 35, "doseSec": 7, "tempMax": 28 },
+  "published": false,
+  "warning": "Settings saved, but the station couldn't be reached. Save them again when it's online."
+}
+```
+
+Both are 200 because the request itself worked (the settings were saved); `published` says whether the station was sent them. As with commands, the dashboard confirms by polling `GET /api/devices` until `latest.soilMin` / `latest.doseSec` / `latest.tempMax` match.
+
+**Responses**
+
+| Code | Body |
+|---|---|
+| 200 | See above (`published` true or false) |
+| 400 | `{"error": "Station IDs look like PLANT-01"}` |
+| 400 | `{"error": "Send at least one of soilMin, doseSec, tempMax"}` (also for an empty body; a non-object body gets `Send a JSON object with …`) |
+| 400 | `{"error": "Unknown setting: name. Allowed: soilMin, doseSec, tempMax"}` |
+| 400 | `{"error": "soilMin must be a whole number from 0 to 100"}` |
+| 400 | `{"error": "doseSec must be a whole number of seconds from 1 to 15"}` |
+| 400 | `{"error": "tempMax must be a number from 0 to 60 (°C)"}` |
+| 401 | See [Conventions](#conventions) |
+| 404 | `{"error": "Station not found"}`: no such station, or it belongs to someone else |
+| 500 | `{"error": "Server error"}`: MongoDB couldn't be reached; nothing was saved or sent |
+
+```bash
+curl -X PUT http://localhost:3000/api/devices/PLANT-01/settings \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"soilMin":40,"doseSec":6}'
 ```
 
 ---
@@ -215,12 +346,10 @@ The dashboard marks a station "Offline?" when its newest reading is more than 30
 
 ## Planned for the final version
 
-These aren't built yet. The formats they will send to the stations are in `docs/interfaces.md`.
+These aren't built yet.
 
 | Method | Path | What it will do |
 |---|---|---|
-| PUT | `/api/devices/:id` | Change the name, `soilMin` and `doseSec`; sends a `settings` command to the station |
-| POST | `/api/devices/:id/command` | Switch auto/manual mode or run the pump; published to `irrigation/<id>/command` |
 | DELETE | `/api/devices/:id` | Remove a station from the account |
 | POST | `/api/assistant` | AI device assistant (extra credit): answers questions about the user's stations |
 
