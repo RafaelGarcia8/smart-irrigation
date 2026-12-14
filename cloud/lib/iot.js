@@ -7,7 +7,7 @@
 //      irrigation/PLANT-02/command. The device ID is part of the topic, not the payload,
 //      so the message can only be meant for that one node. (The "irrigation" topic prefix and
 //      PLANT-xx IDs predate the switch to ventilation and were kept so AWS needed no changes.)
-//   3. The ESP32-S3 gateway is subscribed to irrigation/+/command over MQTT/TLS. When a message
+//   3. The ESP32 gateway is subscribed to irrigation/+/command over MQTT/TLS. When a message
 //      arrives it reads the middle part of the topic (PLANT-02).
 //   4. The gateway writes the JSON to the BLE command characteristic of the connected node
 //      whose BLE name matches (PLANT-02) and to no other node, so Room 1's fan never changes.
