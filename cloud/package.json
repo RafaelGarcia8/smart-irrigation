@@ -1,7 +1,7 @@
 {
   "name": "smart-irrigation-cloud",
   "version": "1.0.0",
-  "description": "Express API and web app for the ECE 413 smart irrigation project",
+  "description": "Express API and web app for the ECE 413 smart ventilation project (repo name predates the change)",
   "main": "app.js",
   "scripts": {
     "start": "node --env-file=.env server.js",

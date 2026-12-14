@@ -161,8 +161,8 @@ const SETTING_NAMES = Object.keys(SETTINGS).join(", ");
 //
 // Either field alone is valid. That matters for a room with no humidity sensor: the dashboard
 // sends only tempMax for it, and because `changes` holds just the fields the client supplied,
-// the node gets {"cmd":"settings","tempMax":..} with no humMax (a node ignores a whole command
-// that has a field it can't accept). The stored humMax (schema default 60) is never published
+// the node gets {"cmd":"settings","tempMax":..} with no humMax (a temperature-only node
+// skips humMax anyway and still applies tempMax; see applySettings() in station.ino). The stored humMax (schema default 60) is never published
 // on its own; it stays in the record unused and the website doesn't show it for such a room.
 router.put("/devices/:id/settings", auth, async function (req, res) {
   const device = await findOwnedDevice(req, res);

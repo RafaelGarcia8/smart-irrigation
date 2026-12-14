@@ -157,7 +157,7 @@ bool connectToStation(const NimBLEAdvertisedDevice* dev) {
   NimBLERemoteCharacteristic* tel = svc ? svc->getCharacteristic(TELEMETRY_UUID) : nullptr;
   NimBLERemoteCharacteristic* cmd = svc ? svc->getCharacteristic(COMMAND_UUID) : nullptr;
   if (tel == nullptr || cmd == nullptr || !tel->subscribe(true, notifyCB)) {
-    Serial.println("station is missing the irrigation service or characteristics");
+    Serial.println("node is missing the ventilation service or characteristics");
     client->disconnect();
     return false;
   }
@@ -216,7 +216,7 @@ unsigned long lastStatus = 0, lastFake = 0;
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("irrigation gateway starting");
+  Serial.println("ventilation gateway starting");
 
   inbox = xQueueCreate(8, sizeof(Msg));
 
