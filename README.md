@@ -45,13 +45,14 @@ browser ◀── pages + JSON ── Express app on Lambda + API Gateway ◀─
 | Per room node | Part |
 |---|---|
 | Sensor | DHT11 temperature and humidity sensor (two readings: °C and % relative humidity) |
-| Output 1 | Fan (TODO(fan): a 5 V fan through a transistor/MOSFET with a flyback diode, or an LED standing in for it) |
-| Output 2 | Mode LED: shows whether the node is in automatic or manual mode |
+| Output 1 | Fan: a red LED stands in for it by default; a real 5 V fan can go on the same pin through a PN2222 driver (TODO(fan): which one is built) |
+| Output 2 | Mode LED: lit while the node is in manual mode |
 
+- **No good reading:** the fan turns off (fail safe), and the reading is reported with `temp`/`hum` as `null`.
 - **Automatic mode:** the fan turns **on** when the temperature is at or above `tempMax` **or** the humidity is at or above `humMax`. It turns **off** only when the temperature is at or below `tempMax − 1 °C` **and** the humidity is at or below `humMax − 5 %`. In between it keeps its current state (hysteresis), so it doesn't flicker on and off around the threshold. Defaults: `tempMax` 26 °C, `humMax` 60 %.
 - **Manual mode:** the fan holds the last command. A fan command switches the node to manual.
 - **Back to auto:** `{"cmd":"mode","mode":"auto"}` gives control back to the sensors, and the node re-evaluates the thresholds immediately.
-- **Thresholds** are changed from the dashboard with a settings command and kept on the node.
+- **Thresholds** are changed from the dashboard with a settings command. The node keeps them in RAM, so after a power cycle it starts from the defaults until the thresholds are saved again.
 
 ### How a reading reaches the dashboard
 
@@ -73,7 +74,8 @@ browser ◀── pages + JSON ── Express app on Lambda + API Gateway ◀─
 | Path | What it is |
 |---|---|
 | `station/station.ino` | Room node firmware: DHT11 reading, automatic fan control with hysteresis, manual mode, BLE service, command handling, telemetry |
-| `station/config.h` | Per-node settings: `DEVICE_ID`, BLE UUIDs, pins, default thresholds |
+| `station/config.h` | Per-node settings: `DEVICE_ID`, BLE UUIDs, pins, default thresholds and hysteresis |
+| `station/WIRING.md` | Wiring for both room nodes, safety rules, optional real 5 V fan driver |
 | `gateway/gateway.ino` | Gateway firmware: BLE scanning and connections to two nodes, MQTT/TLS to AWS IoT Core, command routing by device ID, reconnects |
 | `gateway/config.h` | Gateway settings that are safe to commit: BLE UUIDs, Thing name, retry and scan times, `FAKE_READINGS` test switch (must be `0` for the demo) |
 | `gateway/secrets.example.h` | Format of `gateway/secrets.h` (Wi-Fi, AWS endpoint, certificates). The real file is git-ignored |
@@ -117,15 +119,15 @@ Pin numbers are Arduino pins with the board set to Adafruit Feather nRF52840 Exp
 |---|---|---|---|
 | DHT11 data | 008 | 12 | DHT11 data pin (VCC from the switched VCC pin, GND) |
 | Switched VCC on | P0.13 (internal) | 25 | Must be driven on so the DHT11 gets power |
-| Fan output | TODO(fan) | TODO(fan) | TODO(fan): transistor/MOSFET gate, flyback diode across the fan, 5 V supply — or an LED with a 330 Ω resistor |
-| Mode LED | TODO(fan) | TODO(fan) | LED through a 330 Ω resistor to GND |
+| Fan output | 006 | 11 | Red LED → 330 Ω → GND standing in for the fan, or the PN2222 driver of a real 5 V fan (see `station/WIRING.md`) |
+| Mode LED | 011 (confirm it is free; else 024 = pin 1) | 23 | LED → 220–330 Ω → GND, lit in manual |
 
-TODO(second-node): if Room 2 uses a different board, add its pin column. Never join the 3.3 V logic rail and a 5 V fan rail (common ground only).
+Step-by-step wiring and the optional real-fan driver: `station/WIRING.md`. TODO(second-node): if Room 2 uses a different board, add its pin column. Never join the 3.3 V logic rail and a 5 V fan rail (common ground only).
 
 ### Node firmware (`station/`)
 
 1. Arduino IDE 2, board package **Adafruit nRF52** (1.7.0), board **Adafruit Feather nRF52840 Express** (the nice!nano v2 runs Feather builds; a Seeed XIAO build doesn't run on it).
-2. Libraries: Adafruit Bluefruit (comes with the board package), ArduinoJson 7.4.3, Adafruit DHT sensor library.
+2. Libraries: Adafruit Bluefruit (comes with the board package), ArduinoJson 7.4.3, Adafruit DHT sensor library (plus Adafruit Unified Sensor).
 3. In `station/config.h`, set `DEVICE_ID` (`PLANT-01` for Room 1, `PLANT-02` for Room 2; it is also the BLE name). It is the only line that differs between the two rooms. Upload.
 4. Open the Serial Monitor (115200) and check that temperature and humidity are real (failed DHT reads are rejected, not sent as 0).
 5. Check with the **nRF Connect** phone app: connect to the node, turn on notifications for the telemetry characteristic, and see a JSON reading every 5 s. Disconnect afterwards; a node accepts one connection.
