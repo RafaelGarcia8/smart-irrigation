@@ -72,20 +72,26 @@
         <h2 id="fw-heading">Firmware (Arduino)</h2>
         <dl class="refs">
           <dt><a href="https://github.com/espressif/arduino-esp32">Arduino core for ESP32 by Espressif</a> 3.3.13</dt>
-          <dd>ESP32-S3 gateway board support, including <code>WiFi</code> and <code>WiFiClientSecure</code> (TLS).</dd>
-          <dt><a href="https://github.com/adafruit/Adafruit_nRF52_Arduino">Adafruit nRF52 core</a></dt>
-          <dd>Board support for the room nodes (nRF52840 Pro Micro boards, nice!nano-compatible)
-            and its Bluefruit BLE library (<code>bluefruit.h</code>).</dd>
+          <dd>ESP32-S3 gateway board support (board "ESP32S3 Dev Module"), including <code>WiFi</code> and <code>WiFiClientSecure</code> (TLS).</dd>
+          <dt><a href="https://github.com/adafruit/Adafruit_nRF52_Arduino">Adafruit nRF52 core</a> 1.7.0</dt>
+          <dd>Board support for both room nodes (nRF52840 Pro Micro boards, nice!nano-compatible,
+            built as Adafruit Feather nRF52840 Express), its Bluefruit BLE library
+            (<code>bluefruit.h</code>), and its <code>HardwarePWM</code> class, which makes the
+            pulse for Room 2's vent servo. No separate Servo library is used.</dd>
           <dt><a href="https://github.com/Seeed-Studio/Adafruit_nRF52_Arduino">Seeed nRF52 boards</a></dt>
-          <dd>Board support for the Seeed XIAO nRF52840 boards.</dd>
+          <dd>Board support for the Seeed XIAO nRF52840, an alternative node board whose pins are
+            noted in <code>station/config.h</code>. The two room nodes are built with the Adafruit
+            core above.</dd>
           <dt><a href="https://github.com/h2zero/NimBLE-Arduino">NimBLE-Arduino</a></dt>
           <dd>Bluetooth Low Energy client on the gateway (connects to both room nodes).</dd>
           <dt><a href="https://github.com/knolleary/pubsubclient">PubSubClient</a></dt>
           <dd>MQTT client on the gateway.</dd>
-          <dt><a href="https://arduinojson.org/">ArduinoJson</a></dt>
+          <dt><a href="https://arduinojson.org/">ArduinoJson</a> 7</dt>
           <dd>Builds and parses the JSON readings and commands.</dd>
           <dt><a href="https://github.com/adafruit/DHT-sensor-library">Adafruit DHT sensor library</a></dt>
-          <dd>Reads Room 1's DHT11 temperature/humidity sensor (Room 2 uses a thermistor instead).</dd>
+          <dd>Reads Room 1's DHT11 temperature/humidity sensor. Room 2 needs no sensor library: its
+            thermistor is read on an analog pin and converted with the
+            <a href="https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation">Beta equation</a>.</dd>
         </dl>
       </section>
 
