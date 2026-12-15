@@ -34,7 +34,14 @@
   #define OUTPUT_TYPE OUTPUT_FAN
 #elif ROOM == 2
   #define DEVICE_ID   "PLANT-02"
-  #define SENSOR_TYPE SENSOR_NTC
+  // Room 2's sensor is the thermistor by default. If no thermistor is available, build room 2
+  // with a second DHT11 instead (same wiring as room 1's sensor, data on pad 008): change the
+  // next define to SENSOR_DHT11. The node then also reports humidity and uses humMax, and the
+  // website shows it, because the dashboard follows what each node reports.
+  #ifndef ROOM2_SENSOR
+  #define ROOM2_SENSOR SENSOR_NTC
+  #endif
+  #define SENSOR_TYPE ROOM2_SENSOR
   #define OUTPUT_TYPE OUTPUT_VENT
 #else
   #error "ROOM must be 1 or 2 (station/config.h)"
