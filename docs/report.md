@@ -299,13 +299,13 @@ TODO: add real challenges from the final testing (two nodes at once, commands en
 
 ## 7. Contributions
 
-Percentages are not agreed yet. Each column must total 100 %.
+The team agreed to split every area equally. Each column totals 100 %.
 
 | Member | Hardware | Firmware | Cloud backend | Web app | Documentation | Demos |
 |---|---|---|---|---|---|---|
-| Rafael | TODO | TODO | TODO | TODO | TODO | TODO |
-| Evan | TODO | TODO | TODO | TODO | TODO | TODO |
-| Peter | TODO | TODO | TODO | TODO | TODO | TODO |
+| Rafael | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % |
+| Evan | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % |
+| Peter | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % | 33⅓ % |
 | **Total** | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
 
 ## 8. References
