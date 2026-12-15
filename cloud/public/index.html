@@ -79,7 +79,7 @@
           <ul>
             <li>Room nodes: nRF52840 Pro Micro boards (nice!nano-compatible) with
               Bluetooth Low Energy</li>
-            <li>Gateway: ESP32-S3 with Wi-Fi and Bluetooth</li>
+            <li>Gateway: ESP32 with Wi-Fi and Bluetooth</li>
           </ul>
         </div>
       </div>
@@ -118,7 +118,7 @@
       <p>Readings travel up from the room nodes to the website:</p>
       <ol class="flow" aria-label="Path of a reading from the room nodes to the browser">
         <li><strong>Room nodes &times;2</strong><small>nRF52840; fan room and vent room</small></li>
-        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32-S3</small></li>
+        <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32</small></li>
         <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>one telemetry topic per node</small></li>
         <li data-link="IoT rule"><strong>DynamoDB</strong><small>Readings table</small></li>
         <li data-link="query"><strong>Express app</strong><small>AWS Lambda + API Gateway, accounts in MongoDB Atlas</small></li>

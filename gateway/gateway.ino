@@ -1,5 +1,5 @@
-// gateway.ino: ESP32-S3 gateway firmware
-// (Arduino IDE board package "esp32" 3.3.13, board "ESP32S3 Dev Module"; do NOT update the package to 4.x).
+// gateway.ino: ESP32 gateway firmware
+// (Arduino IDE board package "esp32" 3.3.13, board "ESP32 Dev Module"; do NOT update the package to 4.x).
 //
 // What it does, every pass of loop():
 //   1. keeps Wi-Fi and MQTT (AWS IoT Core, TLS on port 8883) connected, retrying every 5 s

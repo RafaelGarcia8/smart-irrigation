@@ -16,7 +16,7 @@ The owner logs in to a website to see each room's latest readings, mode and fan 
 
 ```
 Room 1 node PLANT-01: DHT11 + motor fan  ─┐
-                                          ├─ BLE ─ ESP32-S3 gateway ─ MQTT/TLS ─ AWS IoT Core
+                                          ├─ BLE ─ ESP32 gateway ─ MQTT/TLS ─ AWS IoT Core
 Room 2 node PLANT-02: thermistor + vent  ─┘
 
 Readings:  node ─BLE notify─▶ gateway ─irrigation/<id>/telemetry─▶ IoT Core ─rule─▶ DynamoDB (Readings)
@@ -114,7 +114,7 @@ The step-by-step build guide with a test after each stage is `station/WIRING.md`
 
 ### 2.3 Gateway and BLE
 
-The gateway is an ESP32-S3 (board "ESP32S3 Dev Module", partition scheme Huge APP) running `gateway/gateway.ino` (esp32 core 3.3.13, NimBLE-Arduino 2.5.2, PubSubClient 2.8, ArduinoJson 7.4.3). TODO(gateway-board): confirm that the board used is an ESP32-S3. Its code didn't need to change for ventilation or for the two different rooms, because it forwards readings unchanged and routes commands by topic, whatever their fields.
+The gateway is an ESP32 (board "ESP32 Dev Module", partition scheme Huge APP) running `gateway/gateway.ino` (esp32 core 3.3.13, NimBLE-Arduino 2.5.2, PubSubClient 2.8, ArduinoJson 7.4.3).
 
 - **BLE interface** (agreed in `docs/interfaces.md`): one service `b04ee475-…bb47` with a telemetry characteristic (notify + read) and a command characteristic (write). MTU 247, so a ~100-byte JSON reading fits in one notification.
 - **Discovery and connection:** the gateway actively scans for advertisers that offer our service UUID and whose name starts with `PLANT-`, and connects to up to two (`MAX_STATIONS`). Each connection is a slot holding the ID, the BLE client and the command characteristic. When a node disconnects, its slot is freed and scanning restarts, so it reconnects on its own.
@@ -317,7 +317,7 @@ The team agreed to split every area equally. Each column totals 100 %.
 - Adafruit nRF52 Arduino core 1.7.0, with its Bluefruit BLE library and `HardwarePWM` class (used for the servo): <https://github.com/adafruit/Adafruit_nRF52_Arduino>
 - nice!nano documentation: <https://nicekeyboards.com/docs/nice-nano/>
 - Adafruit DHT sensor library (Room 1): <https://github.com/adafruit/DHT-sensor-library>
-- Arduino core for the ESP32 (Espressif) 3.3.13, used for the ESP32-S3 gateway: <https://github.com/espressif/arduino-esp32>
+- Arduino core for the ESP32 (Espressif) 3.3.13, used for the ESP32 gateway: <https://github.com/espressif/arduino-esp32>
 - NimBLE-Arduino: <https://github.com/h2zero/NimBLE-Arduino>
 - PubSubClient: <https://github.com/knolleary/pubsubclient>
 - ArduinoJson: <https://arduinojson.org/>

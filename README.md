@@ -2,7 +2,7 @@
 
 Two room nodes each measure their room and ventilate it automatically, and a website shows each room and lets its owner control it.
 The two rooms are built differently on purpose. Room 1 has a DHT11 (temperature and humidity) and a DC motor fan; Room 2 has a thermistor (temperature only) and a servo that opens a vent flap.
-Each node is an nRF52840 board that reads its sensor every 5 seconds, decides by itself whether its fan should run or its vent should open, and sends its readings over Bluetooth Low Energy (BLE) to an ESP32-S3 gateway.
+Each node is an nRF52840 board that reads its sensor every 5 seconds, decides by itself whether its fan should run or its vent should open, and sends its readings over Bluetooth Low Energy (BLE) to an ESP32 gateway.
 The gateway publishes the readings to AWS IoT Core over MQTT with TLS, an IoT rule stores every reading in DynamoDB, and an Express app on AWS Lambda serves the website and a JSON API.
 Commands from the website (auto/manual, fan on/off or vent open/closed, new thresholds) travel the other way, and each one reaches only the room it names.
 
@@ -24,7 +24,7 @@ Test account for the demo: username `demo`, password `plants-are-cool`.
 
 ```
 Room 1 node PLANT-01: DHT11 + motor fan  ─┐
-                                          ├─ BLE ─ ESP32-S3 gateway ─ MQTT/TLS ─ AWS IoT Core
+                                          ├─ BLE ─ ESP32 gateway ─ MQTT/TLS ─ AWS IoT Core
 Room 2 node PLANT-02: thermistor + vent  ─┘
 
 Readings:  node ─BLE notify─▶ gateway ─irrigation/<id>/telemetry─▶ IoT Core ─rule─▶ DynamoDB (Readings)
@@ -40,7 +40,7 @@ Express app on Lambda + API Gateway also uses:
 |---|---|---|
 | Room node `PLANT-01` (Room 1) | nRF52840 Pro Micro (nice!nano v2 compatible), built as Adafruit Feather nRF52840 Express | Reads temperature and humidity (DHT11) every 5 s, runs the motor fan automatically, accepts commands over BLE, reports its state every 5 s and right after any change |
 | Room node `PLANT-02` (Room 2) | Same board, same sketch (`#define ROOM 2`) | Reads temperature (thermistor) every 5 s, opens and closes the servo vent automatically, same commands and reporting |
-| Gateway | ESP32-S3 (board "ESP32S3 Dev Module"). TODO(gateway-board): confirm the board on the desk is an ESP32-S3 | BLE central for both nodes; publishes their JSON to `irrigation/<id>/telemetry`; subscribes to `irrigation/+/command` and writes each command only to the node named in the topic; reconnects after BLE, Wi-Fi or MQTT drops |
+| Gateway | ESP32 DevKit, ESP32-WROOM-32 module (board "ESP32 Dev Module") | BLE central for both nodes; publishes their JSON to `irrigation/<id>/telemetry`; subscribes to `irrigation/+/command` and writes each command only to the node named in the topic; reconnects after BLE, Wi-Fi or MQTT drops |
 | AWS IoT Core + rule `irrigation_telemetry` | AWS, us-east-2 | MQTT broker with certificate (TLS) authentication; the rule stores every telemetry message in DynamoDB |
 | DynamoDB table `Readings` | AWS | Every reading, keyed by `deviceId` (partition) and `ts` (sort, ms) |
 | Express app (`cloud/`) | AWS Lambda `irrigation-app` behind HTTP API Gateway `irrigation-api` | Web pages, accounts, room registration, readings, commands, thresholds, AI assistant |
@@ -166,7 +166,7 @@ arduino-cli upload  --fqbn adafruit:nrf52:feather52840 -p <port> station
 
 ### Gateway firmware (`gateway/`)
 
-1. Arduino IDE 2, board package **esp32 by Espressif 3.3.13**. Do not update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32S3 Dev Module**. TODO(gateway-board): confirm the gateway board is an ESP32-S3 before submitting.
+1. Arduino IDE 2, board package **esp32 by Espressif 3.3.13**. Do not update to 4.x: NimBLE-Arduino doesn't compile with it. Board **ESP32 Dev Module**.
 2. Tools menu: **Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)** (the sketch is close to the default partition's limit). Use a data USB cable, not a charge-only one.
 3. Libraries: NimBLE-Arduino 2.5.2, PubSubClient 2.8, ArduinoJson 7.4.3.
 4. Copy `gateway/secrets.example.h` to `gateway/secrets.h` and fill it in: Wi-Fi name and password, AWS endpoint and the three certificates (`aws/apply-evan-output.sh` fills in the AWS part). Never commit `secrets.h`.
@@ -176,8 +176,8 @@ arduino-cli upload  --fqbn adafruit:nrf52:feather52840 -p <port> station
 With `arduino-cli` (after step 4, because the sketch needs `gateway/secrets.h`):
 
 ```sh
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:PartitionScheme=huge_app" gateway
-arduino-cli upload  --fqbn "esp32:esp32:esp32s3:PartitionScheme=huge_app" -p <port> gateway
+arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" gateway
+arduino-cli upload  --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" -p <port> gateway
 ```
 
 ### Cloud app (`cloud/`)
