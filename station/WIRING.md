@@ -25,6 +25,11 @@ library** by Adafruit (let the IDE add "Adafruit Unified Sensor").
 2. **Every LED has its own series resistor** (220–330 Ω). An LED wired straight from a pad to
    `GND` can damage the pad.
 3. **Unplug USB before moving any wire.**
+
+**Breadboard power rails.** On a full-size (830-point) breadboard the `+` and `−` rails are often
+split in the middle: the red and blue lines stop halfway. A part grounded on the far half of a
+rail then has no ground, which is why our LEDs stayed dark at first. Put a short jumper across
+the gap in each `−` rail you use.
 4. **Check the DHT11's `+` and `−` before plugging USB in.** The pin order differs between
    module makers, so read the labels printed on the module's PCB.
 
