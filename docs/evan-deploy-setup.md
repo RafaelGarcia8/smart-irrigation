@@ -34,6 +34,10 @@ set -uo pipefail
 export AWS_PAGER=""
 
 REPO="RafaelGarcia8/smart-irrigation"
+# The subject GitHub puts in its sign-in token for this repo. The repo uses GitHub's "immutable"
+# subject, which includes the owner and repo ID numbers (see: gh api
+# repos/RafaelGarcia8/smart-irrigation/actions/oidc/customization/sub).
+SUBJECT_REPO="RafaelGarcia8@185430885/smart-irrigation@1464620253"
 BRANCH="main"
 FUNCTION="irrigation-app"
 REGION="${REGION:-us-east-2}"
@@ -119,7 +123,7 @@ cat > "$WORK/trust.json" <<JSON
     "Condition": {
       "StringEquals": {
         "$OIDC_HOST:aud": "$AUDIENCE",
-        "$OIDC_HOST:sub": "repo:$REPO:ref:refs/heads/$BRANCH"
+        "$OIDC_HOST:sub": "repo:$SUBJECT_REPO:ref:refs/heads/$BRANCH"
       }
     }
   }]
