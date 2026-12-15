@@ -47,7 +47,8 @@ X-Auth: {{token}}
 {"deviceId":"PLANT-02","name":"Room 2"}
 
 ### List rooms (each has tempMax, humMax and latest or readingsError).
-### Room 1's latest has "out":"fan" and hum; Room 2's has "out":"vent" and no hum/humMax.
+### As built both rooms are the same: latest has "out":"fan" and hum, and humMax is used.
+### (Only an optional vent-servo/thermistor node would report "out":"vent" or leave out hum/humMax.)
 GET {{api}}/devices
 X-Auth: {{token}}
 
@@ -79,15 +80,15 @@ X-Auth: {{token}}
 
 {"cmd":"mode","mode":"auto"}
 
-### Command: open the vent in Room 2 only (Room 1 must not change).
-### Same "fan" command: Room 2's output is a vent, so on:true opens it.
+### Command: fan on in Room 2 only (Room 1 must not change).
+### Same "fan" command as Room 1. (If the optional vent servo were fitted, on:true would open the vent.)
 POST {{api}}/devices/PLANT-02/command
 Content-Type: application/json
 X-Auth: {{token}}
 
 {"cmd":"fan","on":true}
 
-### Command: close the vent in Room 2
+### Command: fan off in Room 2
 POST {{api}}/devices/PLANT-02/command
 Content-Type: application/json
 X-Auth: {{token}}
@@ -143,8 +144,9 @@ X-Auth: {{token}}
 
 {"tempMax":27.5,"humMax":65}
 
-### Settings, Room 2 (temperature only): tempMax alone, lowered so its vent opens.
-### Only {"cmd":"settings","tempMax":20} is published; no humMax is sent to this node.
+### Settings, Room 2: tempMax alone, lowered so its fan turns on. Only the fields in the body
+### are published, here {"cmd":"settings","tempMax":20}; humMax stays as it was (Room 2 measures
+### humidity like Room 1, so it could be set here too).
 PUT {{api}}/devices/PLANT-02/settings
 Content-Type: application/json
 X-Auth: {{token}}

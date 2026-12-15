@@ -1,8 +1,10 @@
 // station.ino: room node firmware for the two-room smart ventilation system (final project).
-// ONE sketch for both rooms. "#define ROOM" in config.h picks the hardware and the device ID:
-//   ROOM 1 = PLANT-01: DHT11 (temperature + humidity) and a DC motor fan through a PN2222
-//                      (an LED on the same pin works as a stand-in for the fan)
-//   ROOM 2 = PLANT-02: NTC thermistor (temperature only) and an SG90 servo used as a vent flap
+// ONE sketch for both rooms. "#define ROOM" in config.h picks the device ID (ROOM 1 = PLANT-01,
+// ROOM 2 = PLANT-02). As built, both rooms are the same circuit:
+//   DHT11 (temperature + humidity), an LED on the output pin that stands in for the fan
+//   (lit = the fan would be running), and a status LED that is lit in MANUAL mode.
+// Two optional parts are supported for room 2 through config.h but are not built: an NTC
+// thermistor (temperature only) instead of the DHT11, and an SG90 servo vent flap instead of the LED.
 //
 // Board: nRF52840 Pro Micro (nice!nano v2 compatible) built as "Adafruit Feather nRF52840 Express"
 // (Adafruit nRF52 core, Bluefruit).
@@ -12,25 +14,27 @@
 //   2. every 5 s reads the sensor, applies the AUTO rule and sends a reading
 //   3. sends a reading right away after any change (output, mode, settings), so the website can
 //      confirm a command from the state the node itself reports
-//   4. room 2: switches the servo signal off again once a move has finished
+//   4. optional vent servo output only: switches the servo signal off again once a move has finished
 //
-// "Output" below means the fan (room 1) or the vent (room 2). In the JSON it is always "fan":
-// 1 = fan running / vent open, 0 = fan stopped / vent closed; "out" says which one it is.
+// "Output" below means the fan (the LED standing in for it) or, with the optional servo, the
+// vent. In the JSON it is always "fan": 1 = fan running / vent open, 0 = fan stopped / vent
+// closed; "out" says which one it is ("fan" for both rooms as built).
 //
 // AUTO rule (thresholds in config.h, changeable by command):
-//   room 1: ON when temp >= tempMax OR hum >= humMax; OFF when temp <= tempMax − TEMP_HYST AND
-//           hum <= humMax − HUM_HYST
-//   room 2: OPEN when temp >= tempMax; CLOSED when temp <= tempMax − TEMP_HYST
+//   DHT11 nodes (both rooms as built): ON when temp >= tempMax OR hum >= humMax; OFF when
+//           temp <= tempMax − TEMP_HYST AND hum <= humMax − HUM_HYST
+//   optional thermistor node (no humidity): ON when temp >= tempMax; OFF when temp <= tempMax − TEMP_HYST
 //   in between, the output keeps its state. No good reading → output off (safe).
 // MANUAL: the output stays as the last command set it; readings are still reported.
 //
 // Commands (docs/interfaces.md), JSON written to the command characteristic:
 //   {"cmd":"mode","mode":"auto"}   back to the sensor rule (re-evaluated immediately)
 //   {"cmd":"mode","mode":"manual"} manual; the output keeps its current state
-//   {"cmd":"fan","on":true}        fan on / vent open, and MANUAL (no timer: stays until told otherwise)
-//   {"cmd":"fan","on":false}       fan off / vent closed, and MANUAL
+//   {"cmd":"fan","on":true}        output on (fan LED lit; optional vent: open), and MANUAL
+//                                  (no timer: stays until told otherwise)
+//   {"cmd":"fan","on":false}       output off (fan LED dark; optional vent: closed), and MANUAL
 //   {"cmd":"settings","tempMax":26,"humMax":60}   either or both; tempMax 0–50 °C, humMax 0–100 %
-//                                  (room 2 has no humidity sensor and skips humMax)
+//                                  (an optional thermistor node has no humidity sensor and skips humMax)
 // A command with a missing or out-of-range field is ignored as a whole and the reason is printed
 // on the Serial Monitor.
 #include <bluefruit.h>
@@ -55,15 +59,15 @@ const uint16_t COMMAND_MAX_LEN   = 200;
 
 enum Mode { MODE_AUTO, MODE_MANUAL };
 Mode mode = MODE_AUTO;
-bool outputOn = false;           // fan running / vent open; reported as "fan"
+bool outputOn = false;           // output on (fan LED lit / optional vent open); reported as "fan"
 
 #if SENSOR_TYPE == SENSOR_DHT11
 DHT dht(DHT_PIN, DHT_TYPE);
 #endif
-float temp = 0, hum = 0;         // latest reading (°C, %); hum is used in room 1 only
+float temp = 0, hum = 0;         // latest reading (°C, %); hum is used on DHT11 nodes only
 bool readingOk = false;          // false until the first good read, and after a failed read
 float tempMax = TEMP_MAX_DEFAULT;
-float humMax  = HUM_MAX_DEFAULT; // room 1 only
+float humMax  = HUM_MAX_DEFAULT; // DHT11 nodes only
 
 bool reportNow = false;          // set by any change; loop() sends a reading as soon as it may
 unsigned long lastReportMs = 0;
@@ -80,7 +84,7 @@ volatile bool cmdPending = false;
 void autoControl();               // defined below; setMode() and applySettings() use it
 
 #if OUTPUT_TYPE == OUTPUT_VENT
-// ---- room 2: SG90 servo as a vent flap
+// ---- optional vent servo output (OUTPUT_VENT; not built): SG90 servo as a vent flap
 // A hobby servo is positioned by a pulse repeated every 20 ms; the pulse's length (about 0.5 ms to
 // 2.4 ms) is the angle. Here the pulse is generated by one of the nRF52's hardware PWM units
 // through the core's HardwarePWM class (HwPWM0), which is exactly what the core's own Servo
@@ -124,17 +128,17 @@ void serviceServo() {
   servoMoving = false;
 }
 #else
-// ---- room 1: on/off pin. HIGH turns on the PN2222 (which switches the motor's 5 V), or lights
-// the LED that stands in for the fan. The pin itself never powers the motor.
+// ---- fan output (OUTPUT_FAN; both rooms as built): a plain on/off pin. HIGH lights the LED
+// that stands in for the fan, LOW turns it off.
 void driveOutput(bool on) {
   digitalWrite(OUTPUT_PIN, on ? HIGH : LOW);
 }
 void serviceServo() {}            // nothing to do without a servo
 #endif
 
-// Turns the output on (fan running / vent open) or off and remembers the state. The hardware is
-// only driven when the state really changes (so the servo isn't re-sent the same angle every
-// 5 s), and every change triggers an immediate report.
+// Turns the output on (fan LED lit / optional vent open) or off and remembers the state. The
+// hardware is only driven when the state really changes (so an optional servo isn't re-sent the
+// same angle every 5 s), and every change triggers an immediate report.
 void setOutput(bool on) {
   if (on == outputOn) return;
   outputOn = on;
@@ -165,7 +169,7 @@ bool isBadFloat(float f) {
 }
 
 #if SENSOR_TYPE == SENSOR_DHT11
-// Room 1. Reads the DHT11 (about 25 ms, fine for loop()). The reading counts only if it is real:
+// DHT11 nodes (both rooms as built). Reads the DHT11 (about 25 ms, fine for loop()). The reading counts only if it is real:
 // not NaN, not the all-zero result of a failed read, and inside the sensor's physical range.
 // On failure readingOk goes false and the old values are never reported.
 void readSensor() {
@@ -182,7 +186,8 @@ void readSensor() {
   readingOk = true;
 }
 #else
-// Room 2. Reads the thermistor divider (VCC ─ 10 kΩ ─ pin ─ NTC ─ GND) and converts it to °C.
+// Optional thermistor node (not built). Reads the thermistor divider (VCC ─ 10 kΩ ─ pin ─ NTC ─ GND)
+// and converts it to °C.
 //   1. average THERM_SAMPLES ADC readings (12 bit, 0..4095 = 0..3.6 V with the core's default
 //      internal reference)
 //   2. fraction = pin voltage / supply voltage = Rntc / (Rfixed + Rntc)
@@ -219,9 +224,10 @@ void readSensor() {
 
 // ---------------------------------------------------------------- automatic control
 
-// AUTO rule with hysteresis. ON (fan running / vent open) as soon as a measured value reaches its
-// threshold; OFF only when every measured value is clearly below (threshold minus hysteresis);
-// otherwise keep the current state. Room 1 uses temperature and humidity, room 2 temperature only.
+// AUTO rule with hysteresis. ON (fan LED lit / optional vent open) as soon as a measured value
+// reaches its threshold; OFF only when every measured value is clearly below (threshold minus
+// hysteresis); otherwise keep the current state. DHT11 nodes (both rooms as built) use temperature
+// and humidity; an optional thermistor node uses temperature only.
 // Without a good reading the output goes off (fail safe: never act on missing data).
 // Does nothing in MANUAL.
 void autoControl() {
@@ -264,8 +270,8 @@ void onCommand(uint16_t conn, BLECharacteristic* chr, uint8_t* data, uint16_t le
 
 // {"cmd":"settings","tempMax":X,"humMax":Y}: either or both; tempMax 0–50 °C, humMax 0–100 %.
 // If any given field is invalid, nothing changes. Returns false if the command was invalid.
-// Room 2 has no humidity sensor: there humMax is skipped (not checked, not stored, not reported)
-// and the rest of the command still applies.
+// An optional thermistor node has no humidity sensor: there humMax is skipped (not checked, not
+// stored, not reported) and the rest of the command still applies.
 bool applySettings(JsonDocument& doc) {
   JsonVariant vT = doc["tempMax"], vH = doc["humMax"];
   if (vT.isNull() && vH.isNull()) {
@@ -300,7 +306,8 @@ bool applySettings(JsonDocument& doc) {
 
 // Parses one command JSON and applies it if every field is valid. Any accepted command makes the
 // node report right away, so the website sees the state the node itself reports.
-// The "fan" command drives this room's output whatever it is: in room 2 it opens/closes the vent.
+// The "fan" command drives this node's output whatever it is: the fan LED as built, or the
+// optional vent servo (on = open, off = closed).
 void handleCommand(const char* json) {
   Serial.print("command received: ");
   Serial.println(json);
@@ -328,7 +335,7 @@ void handleCommand(const char* json) {
       return;
     }
     setMode(MODE_MANUAL);            // a fan command takes over from the sensor until "auto"
-    setOutput(doc["on"].as<bool>()); // room 1: fan on/off; room 2: vent open/closed
+    setOutput(doc["on"].as<bool>()); // fan LED on/off (optional vent: open/closed)
   } else if (strcmp(cmd, "settings") == 0) {
     if (!applySettings(doc)) return;
   } else {
@@ -355,8 +362,9 @@ double round1(float x) {
 }
 
 // Builds one JSON reading, notifies the gateway and prints it. Format (docs/interfaces.md):
-//   room 1: {"id","temp","hum","mode","fan","out":"fan","tempMax","humMax"}
-//   room 2: {"id","temp","mode","fan","out":"vent","tempMax"}        (no humidity fields at all)
+//   both rooms as built (DHT11 + fan LED): {"id","temp","hum","mode","fan","out":"fan","tempMax","humMax"}
+//   optional parts change two things: a thermistor node sends no "hum"/"humMax" fields at all,
+//   and a vent servo output sends "out":"vent"
 // temp (and hum) are null after a failed read: a value is never made up or repeated.
 void sendTelemetry() {
   JsonDocument doc;
@@ -368,7 +376,7 @@ void sendTelemetry() {
   else doc["hum"] = nullptr;
 #endif
   doc["mode"] = mode == MODE_AUTO ? "auto" : "manual";
-  doc["fan"] = outputOn ? 1 : 0;     // 1 = fan running (room 1) / vent open (room 2)
+  doc["fan"] = outputOn ? 1 : 0;     // 1 = output on (fan LED lit / optional vent open)
   doc["out"] = OUT_NAME;             // "fan" or "vent": tells the website what "fan" means here
   doc["tempMax"] = round1(tempMax);
 #if HAS_HUMIDITY
@@ -450,19 +458,20 @@ void setupBle() {
 
 // ---------------------------------------------------------------- setup / loop
 
-// Outputs off first (fan off / vent closed, auto → status LED off), sensor powered, then BLE
+// Outputs off first (fan LED off, or optional vent closed; auto → status LED off), sensor powered,
+// then BLE
 void setup() {
   Serial.begin(115200);
 
 #if OUTPUT_TYPE == OUTPUT_FAN && defined(OUTPUT_H0H1)
-  // High-drive output: the pin can then supply the PN2222's ~2.6 mA base current (through 1 kΩ)
-  // without its voltage sagging. A plain LED works the same either way.
+  // High-drive output mode, where the core offers it: the pin can source more current without
+  // its voltage sagging. The fan LED works the same either way.
   pinMode(OUTPUT_PIN, OUTPUT_H0H1);
 #else
   pinMode(OUTPUT_PIN, OUTPUT);
 #endif
-  digitalWrite(OUTPUT_PIN, LOW);     // motor off from the first instant (the 10 kΩ pull-down covers boot)
-  driveOutput(false);                // room 2: move the flap to the closed angle (non-blocking)
+  digitalWrite(OUTPUT_PIN, LOW);     // output off from the first instant (fan LED dark)
+  driveOutput(false);                // fan LED: writes LOW again; optional vent servo: starts a move to the closed angle (non-blocking)
   pinMode(STATUS_LED_PIN, OUTPUT);
   digitalWrite(STATUS_LED_PIN, LOW);
 
@@ -480,10 +489,10 @@ void setup() {
   setupBle();
   Serial.println(DEVICE_ID " started, advertising over BLE");
   Serial.println(SENSOR_TYPE == SENSOR_DHT11 ? "sensor: DHT11 (temp + hum)" : "sensor: NTC thermistor (temp only)");
-  Serial.println(OUTPUT_TYPE == OUTPUT_VENT ? "output: vent servo" : "output: fan (motor driver or LED)");
+  Serial.println(OUTPUT_TYPE == OUTPUT_VENT ? "output: vent servo" : "output: fan (LED)");
 }
 
-// One non-blocking pass: command → end of a servo move → 5 s sample/report → immediate report
+// One non-blocking pass: command → end of a servo move (optional vent only) → 5 s sample/report → immediate report
 // after a change
 void loop() {
   serviceCommand();

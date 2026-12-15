@@ -1,9 +1,14 @@
 // station/config.h: settings for ONE room node of the two-room smart ventilation system.
 // Both rooms run the same station.ino. The ONLY line to change between the two boards is ROOM:
 //
-//   ROOM 1 → "PLANT-01": DHT11 (temperature + humidity), DC motor fan through a PN2222
-//                        (or just an LED on the same pin, if the motor isn't wired)
-//   ROOM 2 → "PLANT-02": NTC thermistor (temperature only), SG90 servo as a vent flap
+//   ROOM 1 → "PLANT-01"
+//   ROOM 2 → "PLANT-02"
+//
+// As built, both rooms are the SAME circuit: a DHT11 (temperature + humidity, data on pad 008),
+// an LED on pad 006 that stands in for the fan (lit = the fan would be running), and a status
+// LED on pad 011. Two more parts are supported as room 2 options but are NOT built: an NTC
+// thermistor (temperature only) instead of the DHT11, and an SG90 servo vent flap instead of
+// the LED (see ROOM2_SENSOR / ROOM2_OUTPUT below).
 //
 // (The PLANT-xx names predate the switch from irrigation to ventilation; they stay because the
 // gateway, the AWS topics and the website use them.)
@@ -24,9 +29,9 @@
 
 // Names for the choices below (don't change)
 #define SENSOR_DHT11 1         // temperature + humidity
-#define SENSOR_NTC   2         // temperature only (thermistor)
-#define OUTPUT_FAN   1         // on/off pin: motor through a PN2222, or an LED standing in for it
-#define OUTPUT_VENT  2         // servo: closed angle = off, open angle = on
+#define SENSOR_NTC   2         // temperature only (thermistor; optional, not built)
+#define OUTPUT_FAN   1         // on/off pin: HIGH lights the LED that stands in for the fan
+#define OUTPUT_VENT  2         // servo vent flap: closed angle = off, open angle = on (optional, not built)
 
 #if ROOM == 1
   #define DEVICE_ID   "PLANT-01"   // also the BLE name the gateway looks for
@@ -50,7 +55,8 @@
   #error "ROOM must be 1 or 2 (station/config.h)"
 #endif
 
-// What the telemetry says in "out", and whether this room has a humidity value at all
+// What the telemetry says in "out", and whether this node has a humidity value at all
+// (as built: "fan" and yes for both rooms; "vent" / no only with the optional parts)
 #define OUT_NAME     (OUTPUT_TYPE == OUTPUT_VENT ? "vent" : "fan")
 #define HAS_HUMIDITY (SENSOR_TYPE == SENSOR_DHT11)
 
@@ -61,16 +67,16 @@
 
 // ---------------------------------------------------------------- pins
 //                                  Arduino   nice!nano pad   nRF name   used for
-// Both rooms:
+// Every node:
 const int VCC_EN_PIN     = 25;   // 25        (no pad)        P0.13      switches the 3.3 V "VCC" pad that powers the sensor
 const int VCC_ON_LEVEL   = HIGH; //                                      HIGH = VCC on (if VCC measures 0 V, try LOW)
-const int OUTPUT_PIN     = 11;   // 11        "006"           P0.06      room 1: fan driver (PN2222 base resistor) or LED
-                                 //                                      room 2: servo signal (orange wire)
+const int OUTPUT_PIN     = 11;   // 11        "006"           P0.06      fan output: the LED (through its resistor) that stands in for the fan
+                                 //                                      optional vent servo: its signal (orange wire)
 const int STATUS_LED_PIN = 23;   // 23        "011"           P0.11      status LED: lit while the node is in MANUAL mode
-// Room 1 only:
+// DHT11 nodes (both rooms as built):
 const int DHT_PIN        = 12;   // 12        "008"           P0.08      DHT11 data
 #define DHT_TYPE DHT11           // blue case = DHT11 (white = DHT22)
-// Room 2 only:
+// Optional thermistor node only (not built):
 const int THERM_PIN      = 18;   // 18 (A4)   "002"           P0.02/AIN0 thermistor divider midpoint (analog input)
 // Do not use pad "004" for anything analog (battery divider on the nice!nano), and keep
 // pads "115"/"010"/"009" free: the Feather build drives P1.15 as its red LED and P0.09/P0.10 are NFC.
@@ -78,7 +84,8 @@ const int THERM_PIN      = 18;   // 18 (A4)   "002"           P0.02/AIN0 thermis
 // Seeed XIAO nRF52840 alternative (board "Seeed XIAO nRF52840"); replace the pins above with:
 //   VCC_EN_PIN = -1 (3V3 is always on), DHT_PIN = D2, OUTPUT_PIN = D9, STATUS_LED_PIN = D8, THERM_PIN = A0
 
-// ---------------------------------------------------------------- room 2: thermistor
+// ---------------------------------------------------------------- optional thermistor (SENSOR_NTC; not built)
+// Only used when ROOM2_SENSOR is SENSOR_NTC.
 // Circuit: VCC (3.3 V) ── 10 kΩ ──┬── NTC ── GND      (the junction ┬ goes to THERM_PIN)
 // Warmer → the NTC's resistance drops → the pin voltage drops.
 const float THERM_SUPPLY_V   = 3.3;      // voltage at the top of the divider (the VCC pad)
@@ -94,7 +101,8 @@ const float THERM_MAX_FRACTION = 0.97;   // (≈ 3.2 V; only below about −40 �
 const float THERM_MIN_C = -20.0;         // plausible room range; anything outside is treated as a fault
 const float THERM_MAX_C = 80.0;
 
-// ---------------------------------------------------------------- room 2: vent servo (SG90)
+// ---------------------------------------------------------------- optional vent servo (OUTPUT_VENT, SG90; not built)
+// Only used when ROOM2_OUTPUT is OUTPUT_VENT.
 const int VENT_CLOSED_ANGLE = 0;         // degrees, flap shut  ("fan":0)
 const int VENT_OPEN_ANGLE   = 90;        // degrees, flap open  ("fan":1). Swap or adjust to suit your flap.
 const unsigned long SERVO_MOVE_MS = 700; // the signal stays on this long per move, then is switched off
@@ -106,11 +114,12 @@ const unsigned long SAMPLE_MS = 5000;   // read the sensor and report every 5 s
 const unsigned long MIN_GAP_MS = 150;   // shortest gap between two notifications (don't flood the gateway)
 
 // AUTO rule defaults (changed at run time by {"cmd":"settings",...}; kept in RAM, not saved):
-//   room 1: fan ON  when temp >= tempMax              OR  hum >= humMax
-//           fan OFF when temp <= tempMax − TEMP_HYST  AND hum <= humMax − HUM_HYST
-//   room 2: vent OPEN when temp >= tempMax, CLOSED when temp <= tempMax − TEMP_HYST (no humidity)
+//   DHT11 nodes (both rooms as built):
+//           output ON  when temp >= tempMax              OR  hum >= humMax
+//           output OFF when temp <= tempMax − TEMP_HYST  AND hum <= humMax − HUM_HYST
+//   optional thermistor node (no humidity): ON when temp >= tempMax, OFF when temp <= tempMax − TEMP_HYST
 //   in between the two bands the output keeps its state, so it doesn't chatter around a threshold.
 const float TEMP_MAX_DEFAULT = 26.0;    // °C (settings range 0–50)
-const float HUM_MAX_DEFAULT  = 60.0;    // % relative humidity (settings range 0–100), room 1 only
+const float HUM_MAX_DEFAULT  = 60.0;    // % relative humidity (settings range 0–100); DHT11 nodes only
 const float TEMP_HYST        = 1.0;     // °C
 const float HUM_HYST         = 5.0;     // %

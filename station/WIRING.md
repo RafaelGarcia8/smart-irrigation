@@ -69,7 +69,7 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
    ```
    PLANT-01 started, advertising over BLE
    sensor: DHT11 (temp + hum)
-   output: fan (motor driver or LED)
+   output: fan (LED)
    ```
    and then, every 5 seconds, a line like
    ```
