@@ -36,6 +36,13 @@ Parts are named as in the ELEGOO "Most Complete Starter Kit" (UNO R3 Project kit
 
 ## Pins used (same pads on both boards)
 
+**Find each pad by the label printed next to it, never by counting pins from the end.** Some
+nRF52840 Pro Micro clones (they still show up over USB as `nice_nano`) have **13 pins per side**,
+not 12: an extra battery pin (`B+` on one side, `B−` on the other) sits at the USB end. On those
+boards every pad is one hole further from the USB connector than on a 12-pin nice!nano, so a wire
+placed by position lands one pad off (for example the DHT11's power on `RST` and its data on
+`006`), and the sensor read fails. The pad names and the Arduino pin numbers are the same on both.
+
 | Signal | Pad label on the board | nRF name | Arduino pin | Name in `config.h` | Room |
 |---|---|---|---|---|---|
 | Sensor power (3.3 V out) | `VCC` (switched on by the sketch through P0.13 = pin 25, which has no pad) | P0.13 | 25 | `VCC_EN_PIN` | both |
