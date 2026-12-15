@@ -1,62 +1,111 @@
-# Pitch video script (5 minutes or less)
+# Pitch video script (5 minutes or less, three speakers)
 
-Audience: investors. Goal: the application and its value, not the code.
-The narration is roughly 4 to 4½ minutes at a calm pace (TODO: time it once after the final edits). Keep it under 5:00.
+Audience: potential investors. Goal: the application and its value, not the code.
+
+**Total length: 4:45** (the limit is 5:00; the 15 seconds are margin). Three parts of 1:35 each, recorded in this order.
+
+| Speaker | Part | Time | Length | Narration | Speaking time at 140 words/min | Left for pauses and clips |
+|---|---|---|---|---|---|---|
+| Peter | The problem, and the product in the room | 0:00–1:35 | 1:35 | 191 words | 1:22 | 0:13 |
+| Evan | How it connects, keeps working and scales | 1:35–3:10 | 1:35 | 179 words | 1:17 | 0:18 |
+| Rafael | What the customer sees, the assistant, the value and the ask | 3:10–4:45 | 1:35 | 190 words, plus about 20 for the ask (TODO) | 1:21, or 1:30 with the ask | 0:14, or 0:05 with the ask |
+| **Total** | | | **4:45** | **560 words** (about 580 with the ask) | 4:00 (4:09 with the ask) | 0:45 (0:36 with the ask) |
+
+Text in `[TODO: …]` inside the narration is not read aloud and is not counted: replace each one with a sourced sentence or delete it. Every sourced sentence you add costs about 5 seconds; if the part goes over 1:35, cut another sentence.
+
+**Status when this was written (Dec 14):** the gateway is flashed and connected to AWS IoT (Wi-Fi and MQTT up). Room 1 is being built. Nothing else has run on the hardware. The narration describes what the system is designed to do. **Correct after rehearsal:** if a clip shows something different from the narration, change the narration, and do not say "we have a working system" until both rooms have been tested end to end.
 
 ## Before recording
 
-- [ ] Both room nodes running, in auto; the dashboard open on a phone and a laptop.
-- [ ] A short clip of Room 1's motor fan starting by itself when its DHT11 is warmed or breathed on, with the card showing it and Room 2 unchanged.
-- [ ] A short clip of Room 2's vent flap opening when its thermistor is warmed between two fingers, with the card showing it.
-- [ ] A clip of switching a room to manual on the phone, turning Room 1's fan off (or opening Room 2's vent), and the card confirming it.
-- [ ] A clip of the assistant answering "Is the vent in Room 2 open, and why?".
-- [ ] Nothing secret on screen. The numbers marked TODO below are placeholders: replace each with a sourced figure or remove the sentence.
+- [ ] Both room nodes running in auto; the dashboard open on a phone and on a laptop.
+- [ ] Clip A (Peter): Room 1's motor fan starting by itself when its DHT11 is breathed on.
+- [ ] Clip B (Peter): Room 2's vent flap opening when its thermistor is pinched between two fingers.
+- [ ] Clip C (Rafael): on the phone, a room switched to manual and its fan turned off (or its vent opened), with the card waiting and then confirming.
+- [ ] Clip D (Rafael): the assistant answering "Is the vent in Room 2 open, and why?".
+- [ ] Photos for the slides: Room 1 circuit, Room 2 circuit, the gateway (TODO photos).
+- [ ] The slides below, one deck, in speaker order.
+- [ ] Nothing secret on screen (no `.env`, `secrets.h`, certificates, tokens, Wi-Fi password).
 
-## Script
+## Part 1: Peter, the problem and the product in the room (0:00–1:35)
 
-### 1. Problem
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 0:00–0:30 | Slide 1 (title), then Slide 2 (the problem) | Most rooms are ventilated by guesswork. A bedroom gets stuffy overnight, a bathroom stays damp long after a shower, a home office overheats in the afternoon, and nobody notices until it's uncomfortable. Humidity that stays high leads to condensation and mould. And the usual fixes waste energy: a fan left running all day, or air conditioning for a whole house when only one room is warm. `[TODO: one sourced figure on damp or mould in homes, or delete]` |
+| 0:30–1:00 | Slide 3 (the product), with the photo of a room node | Two-Room Smart Ventilation puts a small node in each room. It measures the room every five seconds, and when the room gets too warm or too humid, it ventilates that room by itself. When the room is comfortable again, it stops. It waits for a clear margin before it switches off, so it doesn't flick on and off all day. |
+| 1:00–1:35 | Clip A (Room 1's fan starts), then Clip B (Room 2's vent opens), then Slide 4 | Rooms aren't all the same, so the nodes don't have to be. Our first room measures temperature and humidity and runs a fan. Here the air gets humid, and the fan starts by itself. Our second room measures temperature and opens a vent. Each room has its own limits, because a bathroom and a bedroom need different things. Evan will explain how the rooms connect. |
 
-**On screen:** a stuffy room, a fogged bathroom mirror, or mould in a window corner.
+### Slides (Peter)
 
-> Most rooms are ventilated by guesswork. A bedroom gets stuffy overnight, a bathroom stays damp long after a shower, a home office overheats in the afternoon, and nobody notices until it's uncomfortable. Humidity that stays high leads to condensation and mould, which damages walls and is bad for the people breathing it. And the usual fixes waste energy: a fan left running all day, or an air conditioner cooling a whole house when only one room is warm.
+- **Slide 1: Two-Room Smart Ventilation**
+  - Fresh, comfortable rooms, ventilated only when needed
+  - Peter, Evan, Rafael · University of Arizona
+- **Slide 2: Rooms are ventilated by guesswork**
+  - Visual: three pictures side by side: a stuffy bedroom, a fogged bathroom mirror, mould in a window corner (TODO: use photos you took or images you are licensed to use, with credit)
+  - Fans left on all day, or cooling the whole house for one room
+- **Slide 3: A node in every room**
+  - Visual: photo of the Room 1 node (TODO photo)
+  - Measures every 5 seconds
+  - Starts and stops ventilation by itself
+- **Slide 4: Two rooms, two kinds of ventilation**
+  - Visual: photo of the Room 1 circuit next to the Room 2 circuit (TODO photos)
+  - Room 1: temperature + humidity → fan
+  - Room 2: temperature → vent
 
-### 2. Solution
+## Part 2: Evan, how it connects, keeps working and scales (1:35–3:10)
 
-**On screen:** the two room nodes, then the dashboard on a phone.
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 1:35–2:05 | Slide 5 (architecture diagram) | Every node talks to one small gateway in the home, over Bluetooth Low Energy. That keeps the nodes simple: they need no Wi-Fi and no password of their own. The gateway sends each room's readings to the cloud over an encrypted connection, and it proves who it is with its own certificate. Every reading is stored with the room it came from. |
+| 2:05–2:40 | Slide 6 (reliability) | It is built to keep working when things go wrong. The decision to ventilate is made in the room, so if the internet goes down, each room still looks after itself. When the connection comes back, the gateway reconnects on its own, and the readings continue. And every command is addressed to one room, so switching the bedroom fan never touches the bathroom. |
+| 2:40–3:10 | Slide 7 (scaling) | The cloud side runs on managed AWS services, so there are no servers for us to maintain, and more homes don't mean more machines to look after. Today one gateway serves two rooms; more rooms per gateway is our next step. The hardware uses widely available parts. `[TODO: estimated parts cost per room with the price list it comes from, or delete]` Rafael will show what the customer sees. |
 
-> Two-Room Smart Ventilation puts a small node in each room. It measures the room every five seconds, and when the room gets too warm or too humid, it ventilates that room by itself. When the room is comfortable again, it stops. It waits for a clear margin before switching off, so it doesn't flick on and off all day.
->
-> Rooms aren't all the same, so the nodes don't have to be. Our first room measures temperature and humidity and runs a fan. Our second room measures temperature and opens a vent. Each room has its own thresholds, because a bathroom and a bedroom don't need the same thing. All the nodes talk to one small gateway, which sends their readings securely to the cloud. From your phone you see every room separately: what it measures, and whether its fan is running or its vent is open.
+### Slides (Evan)
 
-### 3. Demo moment
+- **Slide 5: From the room to the cloud**
+  - Visual: architecture diagram: two room nodes → BLE → gateway → encrypted MQTT → AWS IoT Core → database → website and phone
+- **Slide 6: Built to keep working**
+  - Each room decides locally: no internet needed to ventilate
+  - The gateway reconnects by itself
+  - A command reaches one room only
+- **Slide 7: Ready to grow**
+  - Managed AWS services: no servers to run
+  - Today: 1 gateway, 2 rooms. Next: more rooms per gateway
+  - Parts cost per room: TODO (sourced figure, or remove this bullet)
 
-**On screen:** the clips: Room 1's fan starting by itself, Room 2's vent opening, then the manual override on the phone with the card confirming it, then the assistant.
+## Part 3: Rafael, the customer's view, the value and the ask (3:10–4:45)
 
-> Here, Room 1 warms up and its fan turns on by itself, while Room 2 stays as it is. Now Room 2 warms up, and its vent opens. If you want control, you have it: switch a room to manual and turn its fan on or off, or open and close its vent, from anywhere. The app only shows the change once the room's node confirms it, so what you see is what's really happening.
->
-> You can also just ask. "Is the vent in Room 2 open, and why?" Our assistant looks at that room's real readings and explains. If the data can't answer a question, it says so instead of guessing.
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 3:10–3:38 | Clip C (phone: manual, fan off, the card waits and then confirms) | From your phone you see every room separately: what it measures, and whether its fan is running or its vent is open. If you want control, you have it. Switch a room to manual and control its fan or vent from anywhere. The app shows the change only after the room's node confirms it, so what you see is what is really happening. |
+| 3:38–3:54 | Clip D (the assistant answering), over Slide 8 | You can also just ask. "Is the vent in Room 2 open, and why?" Our assistant looks at that room's real readings and explains. If the data can't answer a question, it says so instead of guessing. |
+| 3:54–4:18 | Slide 9 (customers and value) | Our first customers are people with rooms that get damp or stuffy, and small offices, classrooms and rentals where nobody owns the thermostat. `[TODO: market size with a source, or delete]` The value comes in three parts. Comfort, room by room. Healthier air, where humidity is kept down. `[TODO: sourced figure on humidity and mould, or delete]` And lower energy use, because a fan runs only where and when it is needed. `[TODO: estimated energy saving with a source, or delete]` |
+| 4:18–4:45 | Slide 10 (team and ask), ending on the dashboard with both rooms | We are three engineering students at the University of Arizona: Peter on hardware, Evan on cloud infrastructure, and me on the app. `[TODO: say "We have a working system today: two rooms, the gateway, the cloud and the app, running end to end" only after both rooms have been tested end to end]` `[TODO: the ask, about 20 words: what you are asking for and what it pays for, for example a pilot in a named number of rooms]` Two-Room Smart Ventilation: fresh, comfortable rooms, ventilated only when it's needed. Thank you. |
 
-### 4. Market and value
+### Slides (Rafael)
 
-**On screen:** a simple slide: who it's for, and three benefits: comfort, healthier air, lower energy use.
+- **Slide 8: See it, control it, ask about it**
+  - Visual: phone screenshot of the dashboard with both room cards (TODO screenshot)
+  - Shows only what the room confirms
+  - An assistant that answers from real readings
+- **Slide 9: Who it's for, and why**
+  - Homes with damp or stuffy rooms; small offices, classrooms, rentals
+  - Comfort · healthier air · lower energy use
+  - Market size: TODO (sourced figure, or remove this bullet)
+- **Slide 10: Team and ask**
+  - Peter: hardware · Evan: cloud infrastructure · Rafael: app and testing
+  - The ask: TODO
+  - Visual: the website address and the dashboard with both rooms
 
-> Our first customers are homeowners and renters with rooms that get damp or stuffy, and small offices, classrooms and rental properties where nobody owns the thermostat. TODO: market size figure with a source, or remove this sentence.
->
-> The value comes in three parts. Comfort: each room is kept within the range you set, automatically. Healthier rooms: in a room with a humidity sensor, humidity is brought down before condensation and mould set in. TODO: a sourced figure on indoor humidity and mould, or remove. And energy: a fan runs or a vent opens only in the room that needs it and only for as long as needed, instead of all day or house-wide. TODO: estimated energy saving with a source, or remove. The hardware is built from inexpensive, widely available parts, TODO: estimated cost per room, and the cloud side scales without servers to run, because it's built on AWS's managed services.
+## TODOs for the team
 
-### 5. Team
-
-**On screen:** the three of you, or names with roles.
-
-> We're three engineering students at the University of Arizona. Rafael built the firmware, the cloud backend and the website. Evan runs our AWS infrastructure. Peter built and debugged the hardware. TODO: adjust roles to match the agreed contribution table.
-
-### 6. Ask
-
-**On screen:** the dashboard with both rooms, and the website address.
-
-> We have a working system today: two rooms, the gateway, the cloud and the app, running end to end. TODO: say this sentence only once the two rooms have been tested end to end. TODO: the ask, for example "We're looking for TODO to build a pilot of TODO rooms in a local office and student housing, design an enclosure that mounts next to an existing fan, and test it for a full season." Two-Room Smart Ventilation: fresh, comfortable rooms, ventilated only when it's needed. Thank you.
-
-## After recording
-
-- [ ] 5:00 or less, no secrets on screen.
-- [ ] Upload to YouTube as **Unlisted**, check it plays in a private window, and put the link in the README and the report (TODO: pitch video link).
+- [ ] **Peter:** a sourced figure on damp or mould in homes for the first shot (0:00–0:30), or delete the placeholder.
+- [ ] **Peter:** photos of the Room 1 and Room 2 circuits and of one node on its own; pictures for Slide 2 that you took yourselves or are licensed to use.
+- [ ] **Peter:** record Clip A and Clip B. Room 1 is still being built and Room 2 has not been powered yet, so check that each clip matches the narration (in Clip A the fan may start from humidity or from temperature; say whichever you show).
+- [ ] **Evan:** the architecture diagram for Slide 5 (the report also needs it as `docs/img/architecture.png`).
+- [ ] **Evan:** estimated parts cost per room with its price source, or delete the sentence and the bullet on Slide 7.
+- [ ] **Rafael:** record Clip C and Clip D; take the phone screenshot for Slide 8.
+- [ ] **Rafael:** market size, humidity and mould figure, and energy saving: each with a source, or delete it. Do not invent numbers.
+- [ ] **Rafael:** write the ask (about 20 words) and decide whether "we have a working system today" is true on recording day.
+- [ ] **All:** the roles on Slide 10 and in the narration (Peter hardware, Evan cloud infrastructure, Rafael app and testing) must agree with the Team section of the home page (`cloud/public/index.html`), the README and the contribution table in `docs/report.md`.
+- [ ] **All:** rehearse once with a timer. Each part 1:35 or less, total 4:45 or less, never over 5:00. Correct any sentence that the clips contradict.
+- [ ] **All:** upload to YouTube as **Unlisted**, check that it plays in a private window, and put the link in the README and the report (TODO: pitch video link).

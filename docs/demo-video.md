@@ -1,72 +1,190 @@
-# Demo video script (15–20 minutes)
+# Demo video script (15–20 minutes, three speakers)
 
-Rubric: 20 minutes or less (15–20 asked), about **7–10 minutes of user experience, then 7–10 minutes of code**, mentioning how each requirement is met.
-Each shot lists what is on screen, what to say, and the requirement it covers (in **[brackets]**). Say the requirement out loud; the graders listen for it.
+Rubric: 20 minutes maximum (15–20 asked), about **7–10 minutes of user experience and 7–10 minutes of code and implementation**, saying how each requirement is addressed.
 
-The device IDs `PLANT-01`/`PLANT-02` and the `irrigation/…` topics will be visible on screen. Shot 2 explains them once.
+**Total length: 18:00.** The video has **three blocks, one per speaker, with two handoffs**. Inside each block the speaker first shows their part working (user experience) and then walks through the code for it.
 
-The script describes what the code is written to do. Nothing here has been recorded yet: if something behaves differently on the hardware during practice, change the narration to match what actually happens (and log it in `docs/log.md`).
+| Speaker | Area | Block | Length | Demo part | Code part | Narration | Speaking time at 140 words/min | Left for actions on screen |
+|---|---|---|---|---|---|---|---|---|
+| Peter | Hardware: the two room nodes | 0:00–5:45 | 5:45 | 0:00–2:35 (2:35) | 2:35–5:45 (3:10) | 645 words | 4:36 | 1:09 |
+| Evan | IoT infrastructure: gateway and AWS | 5:45–11:30 | 5:45 | 5:45–8:10 (2:25) | 8:10–11:30 (3:20) | 624 words | 4:27 | 1:18 |
+| Rafael | Website, accounts, assistant, testing | 11:30–18:00 | 6:30 | 11:30–15:55 (4:25) | 15:55–18:00 (2:05) | 698 words | 4:59 | 1:31 |
+| **Total** | | | **18:00** | **9:25 user experience** | **8:35 code** | **1,967 words** | 14:03 | 3:57 |
+
+Rafael's block is 45 seconds longer because most of the user experience is on the website. The time left over in each block is for what happens on screen without talking: sensors warming up, typing, pages loading, the assistant answering, pointing at code. If a block runs long, cut waiting time in the edit, not requirements.
+
+Each shot ends with the requirement it covers in **[brackets]**. Say the requirement in words, as the narration does; the graders listen for it. The full list is in the requirement-coverage table near the end.
+
+**Status when this was written (Dec 14):** the gateway is flashed and connected to AWS IoT (Wi-Fi and MQTT up). Room 1 is being built. Nothing else has run on the hardware, and none of this has been recorded. The narration describes what the code is written to do. **Correct after rehearsal:** if the hardware or the site behaves differently, change the narration to what actually happens, and log it in `docs/log.md`. No readings are quoted in this script; read the real ones from the screen.
+
+The device IDs `PLANT-01`/`PLANT-02` and the `irrigation/…` topics will be visible on screen. Peter explains them once at 0:22.
 
 ## Before recording
 
-- [ ] Both room nodes powered (USB for each board, and the 5 V power module switched on for the motor and the servo) and registered to the `demo` account as **Room 1** (`PLANT-01`) and **Room 2** (`PLANT-02`), both in **auto**, readings arriving every 5 s, fan stopped and vent closed.
-- [ ] Thresholds set a little above each room's normal reading, so that breathing on or cupping Room 1's DHT11 starts its fan within a few readings, and pinching Room 2's thermistor between two fingers opens its vent. Practice both once and note how long each sensor takes to react and to recover (the output switches off 1 °C below the threshold, and in Room 1 also 5 % below the humidity threshold). TODO: write the practised threshold values here.
-- [ ] Gateway on USB with its Serial Monitor at 115200 showing `stations=2 PLANT-01 PLANT-02`; `FAKE_READINGS` is `0`.
-- [ ] A camera (phone, or Continuity Camera in a window) on both nodes so the motor fan, the vent flap and both status LEDs are visible next to the dashboard.
-- [ ] Wi-Fi the gateway uses (phone hotspot) ready to turn off and on.
-- [ ] AWS console shots in Evan's account, region **us-east-2**: IoT Core **MQTT test client** subscribed to `irrigation/#`, and DynamoDB **Readings → Explore table items**. Only Evan can open them: record on his screen share and join the clips (TODO: depends on decision D4).
-- [ ] Browser: the live site logged out; a second tab ready for `/api/devices`; the device toolbar ready for phone and tablet widths.
-- [ ] VS Code with the repo at the final commit, large font, files for part 2 open in order.
-- [ ] Do Not Disturb on. **Nothing secret on screen:** no `cloud/.env`, `gateway/secrets.h`, `gateway/certs/`, Lambda environment variables, Atlas connection string, tokens in DevTools, Wi-Fi password. Type the demo password only into the password field.
-- [ ] Practice once and time both halves so each lands in 7–10 minutes.
+- [ ] Both room nodes powered (USB for each board, and the 5 V power module switched on for the motor and the servo), both in **auto**, readings arriving every 5 s, fan stopped and vent closed.
+- [ ] Thresholds set a little above each room's normal reading, so that breathing on Room 1's DHT11 starts its fan within a few readings, and pinching Room 2's thermistor between two fingers opens its vent. Practice both and note how long each sensor takes to react and to recover (the output switches off 1 °C below the threshold, and in Room 1 also 5 % below the humidity threshold). TODO: write the practised threshold values here.
+- [ ] **Peter:** a camera on both nodes so the motor fan, the vent flap and both status LEDs are visible; each node's Serial Monitor at 115200; VS Code with `station/config.h` and `station/station.ino`.
+- [ ] **Evan:** the gateway on USB with its Serial Monitor at 115200 showing `status: wifi=ok mqtt=ok stations=2 PLANT-01 PLANT-02` (`FAKE_READINGS` is `0`); the AWS console in region **us-east-2** with the IoT Core **MQTT test client** subscribed to `irrigation/#`, DynamoDB **Readings → Explore table items**, and the Lambda function `irrigation-app`; the phone hotspot the gateway uses, ready to turn off and on; VS Code with `gateway/gateway.ino`, `gateway/secrets.example.h`, `cloud/lib/iot.js`, `aws/evan-aws.sh`, `cloud/models/reading.js`, `cloud/lambda.js`, `.github/workflows/deploy.yml`. Only Evan can open the AWS console, so these shots are recorded on his screen.
+- [ ] **Evan:** someone logged in to the website to press **Open vent** on Room 2 during the shot at 6:20.
+- [ ] **Rafael:** the live site logged out; a second tab ready for `/api/devices`; the device toolbar ready for phone and tablet widths; VS Code with the files for 15:55 onward open in order.
+- [ ] **Rafael, device registration:** a device ID can be registered only once and the API has no delete endpoint. To register both rooms on camera at 11:55, either record that shot with the account that registers them for the first time, or delete the two `Device` documents in MongoDB Atlas beforehand. TODO: decide which, and use that account for the whole video.
+- [ ] The slides below, one deck, in speaker order.
+- [ ] Do Not Disturb on. **Nothing secret on screen:** no `cloud/.env`, `gateway/secrets.h`, `gateway/certs/`, Lambda environment variables, Atlas connection string, tokens in DevTools, Wi-Fi password. Type passwords only into password fields.
+- [ ] Practice once with a timer and write the real times into the coverage table.
 
-## Part 1: user experience (about 7–10 minutes)
+## Part 1: Peter, the hardware and the room nodes (0:00–5:45)
 
-| # | On screen | Say | Covers |
-|---|---|---|---|
-| 1 | Team on camera, or the home page | "We're Rafael, Evan and Peter, and this is Two-Room Smart Ventilation: a node in each room that ventilates the room by itself when it gets too warm, a gateway that connects the nodes to AWS, and a website to watch and control each room. First we'll show it working, then the code." | |
-| 2 | Camera on both nodes and the gateway; point at each part | "The two rooms are built differently. Room 1, device PLANT-01, has a DHT11 that measures temperature and humidity, and a DC motor fan switched by a transistor. Room 2, device PLANT-02, has a thermistor that measures temperature only, and a servo that opens and closes a vent flap. Each node also has a status LED that lights in manual mode. Both are nRF52840 boards running the same sketch. The PLANT IDs, and the 'irrigation' MQTT topics you'll see, are from our first version: the AWS setup was already live, so we kept the identifiers and gave the rooms names on the website. This ESP32 is the gateway." | **[Two nodes with unique IDs; sensors (temperature and humidity; temperature) and outputs (fan, vent, status LED)]** |
-| 3 | Home page, scroll; then References | "The home page explains the application, the sensors and outputs, what runs automatically, how the nodes, gateway, AWS and website connect, and what each of us did. The references page lists the libraries and APIs and how we used AI tools. The nav is on every page." | **[Project pages, references, AI-use notes]** |
-| 4 | Log in as `demo` | "I'll log in with the demo account, which has both rooms. Passwords are stored only as bcrypt hashes, and logging in returns a token that the page sends with every request." | **[Accounts, log in]** |
-| 5 | Dashboard: both cards; wait for two updates | "Each room has its own card. Room 1 shows temperature, humidity, mode, its fan and its two thresholds. Room 2 shows temperature, mode, its vent and one threshold, and no humidity, because that node doesn't measure it. The page gets that from what each node reports, not from a list of rooms. Both cards update every five seconds." | **[Dashboard shows both nodes separately with their latest readings and reported state]** |
-| 6 | Gateway Serial Monitor, briefly | "The gateway is connected to both nodes over Bluetooth Low Energy and publishes each reading to AWS IoT Core over MQTT with TLS, on that node's own telemetry topic." | **[BLE from both nodes; AWS IoT over MQTT/TLS]** |
-| 7 | Warm Room 1's DHT11 (breathe on it or cup it); camera on Room 1's motor, then both cards | "Automatic control runs on the node. As Room 1's temperature or humidity reaches its threshold, the motor fan starts by itself, and Room 1's card shows the fan on. Room 2 doesn't change. When Room 1 falls back below the threshold by a margin, the fan stops again; that margin stops it from switching on and off around the threshold." | **[Automatic control from sensor readings, Room 1]** |
-| 8 | Pinch Room 2's thermistor between two fingers; camera on the flap, then both cards | "Now Room 2. I'm warming its thermistor with my fingers. When the temperature reaches the threshold, the servo opens the vent, and Room 2's card shows the vent open. Room 1 doesn't change. When I let go and it cools by a degree, the vent closes." | **[Automatic control from sensor readings, Room 2; each room independent]** |
-| 9 | Room 2 card: lower its temperature threshold below the current reading, save; then set it back | "Thresholds are set per room from the dashboard. I'll lower Room 2's temperature threshold below its current reading. The API validates it, saves it and sends it to Room 2 only, and the card shows the new value once the node reports it. The vent opens, because the room is now above its threshold. Room 2's form has no humidity field, since that room has no humidity sensor." Then set it back. | **[Change a node's automatic settings; validated; sent to that node]** |
-| 10 | Room 1 card: switch to manual, then Fan off; camera on Room 1's status LED | "Now manual control. I'll switch Room 1 to manual and turn its fan off. The card says the command was sent and it's waiting for Room 1, and nothing changes until the node's own reading confirms it. Then it shows manual and fan off, and the status LED on the node is lit. Room 2 is untouched." | **[Manual control; reported state, not assumed]** |
-| 11 | Room 2 card: Open vent; camera on both nodes | "The same command path reaches Room 2: I press Open vent, the flap opens, and only Room 2 goes to manual. The gateway sent that command to the one node named in its topic. Room 1 stays exactly as I left it." | **[Per-node routing: a command to one node doesn't change the other]** |
-| 12 | Both cards: back to auto | "Back to auto hands control back to the sensor, and each node re-evaluates right away, so the fan and the vent go to whatever the readings say and the status LEDs turn off. Again each card waits for its node to confirm." | **[Back-to-auto command]** |
-| 13 | MQTT test client (Evan's screen) | "In AWS IoT Core you can see telemetry from both rooms, and the commands we just sent on each room's own command topic." | **[Telemetry and commands through AWS IoT Core]** |
-| 14 | DynamoDB Readings: items for PLANT-01, then PLANT-02 | "An IoT rule stores every message in DynamoDB. The partition key is the device ID taken from the topic, so every record says which room it came from. Room 1's records have humidity and Room 2's don't." | **[IoT rule stores readings per device]** |
-| 15 | Log out; open `/api/devices` in a tab (or DevTools) showing 401 | "Protected actions are enforced by the API, not just hidden in the page. Logged out, with no token, the API answers 401." | **[Protected actions need authentication]** |
-| 16 | Log back in; unplug Room 2's node; send it a command; watch the card | "If a node is unreachable, the page says so: the command isn't confirmed and the card shows the room as offline instead of pretending it worked." | **[Clear feedback when a command can't be confirmed or data can't load]** |
-| 17 | Plug Room 2 back in; gateway Serial Monitor, then the card | "The gateway notices the node is back, reconnects over BLE, and readings resume, without touching the gateway." | **[Reconnect after a BLE drop]** |
-| 18 | Turn the hotspot off for a minute, then on; gateway Serial Monitor and dashboard (cut the waiting) | "Now the Wi-Fi. The gateway retries Wi-Fi and MQTT every five seconds, reconnects to AWS and resubscribes to commands, and both rooms come back on the dashboard." | **[Reconnect after Wi-Fi and MQTT drops]** |
-| 19 | Device toolbar: phone width, tablet width | "The site is mobile first: here's the dashboard on a phone and on a tablet." | **[Responsive design]** |
-| 20 | Assistant: "Which room is warmer right now, and what is each room's output doing?" | "The assistant loads my rooms and their recent readings first, then asks Claude with that data. It names each room, quotes the numbers, and calls Room 1's output a fan and Room 2's a vent, because that's what the data says." | **[AI assistant uses real data for both devices]** |
-| 21 | Assistant: "What is the humidity in Room 2?" | "Room 2 has no humidity sensor, so there is no humidity in its data. The assistant says that plainly instead of inventing a number, and it can still give Room 1's humidity." | **[AI assistant answers only from the data it was given]** |
-| 22 | Assistant: "What was the temperature in Room 1 last month?" | "It only has recent readings, so it says the data can't answer that instead of guessing. It also can't change anything: changes go through the dashboard." | **[AI assistant says when the data can't answer; read-only]** |
+Demo 0:00–2:35, code 2:35–5:45.
 
-## Part 2: code walkthrough (about 7–10 minutes)
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 0:00–0:22 | Slide 1 (title), or the team on camera | Hi, we're Peter, Evan and Rafael, and this is Two-Room Smart Ventilation. I built the two room nodes, Evan set up the gateway and AWS, and Rafael built the website and tested the system. Each of us shows our part working, and then the code behind it. |
+| 0:22–1:05 | Camera on both nodes; point at each part. Then Slide 2 **[Two sensor nodes with unique IDs, sensors and outputs]** | The first requirement is two sensor nodes, each with its own ID. Room 1 is device PLANT-01. A DHT11 measures temperature and humidity, and a DC motor fan is switched by a 2N2222 transistor from a separate 5 volt supply. Room 2 is PLANT-02. A thermistor measures temperature only, and a servo moves a vent flap. Each node has a status LED that lights in manual mode. Both boards are nRF52840 Pro Micros. The PLANT names come from our first version, an irrigation project. AWS was already set up, so we kept the IDs. |
+| 1:05–1:52 | Breathe on Room 1's DHT11; camera on the motor, with Room 1's Serial Monitor beside it (cut the waiting) **[Automatic control from sensor readings, Room 1]** | Automatic control runs on the node itself, with no website involved. Room 1 is in auto. I'm breathing on the DHT11 to raise the humidity. When the temperature or the humidity reaches its threshold, the node starts the fan, and its Serial Monitor prints fan ON. Room 2 does not move. The fan stops only when the room is back below the threshold by a margin, so it doesn't switch on and off around one value. |
+| 1:52–2:35 | Pinch Room 2's thermistor; camera on the flap, with Room 2's Serial Monitor beside it (cut the waiting) **[Automatic control, Room 2; rooms independent]** | Now Room 2. I'm pinching the thermistor to warm it. At the threshold the servo opens the vent, and Room 1 stays as it is. When I let go and it cools by one degree, the vent closes. So that is two rooms, each reading its sensor every five seconds and controlling its own output. |
+| 2:35–3:10 | `station/config.h`: `#define ROOM`, `DEVICE_ID`, `SENSOR_TYPE`, `OUTPUT_TYPE`, the pin constants, `TEMP_MAX_DEFAULT`, `HUM_MAX_DEFAULT` **[Node IDs]** | Now the code. Both rooms run one sketch, station.ino. In config.h, this one line, ROOM, picks the device ID, the sensor type and the output type. The ID is also the Bluetooth name and the id field in every reading. Below are the pins: the output on pin 11, the status LED on 23, the DHT11 on 12 and the thermistor on analog pin 18. The default thresholds are 26 degrees and 60 percent. |
+| 3:10–4:00 | `station/station.ino`: `loop()`, `sampleIfDue()`, both `readSensor()` versions, `isBadFloat()`. Slide 3 while explaining the thermistor **[Periodic sensing]** | The loop never blocks. There is no delay, only timers. Every five seconds, sampleIfDue reads the sensor, applies the automatic rule and sends a reading. Room 1's readSensor reads the DHT11 and rejects a failed read. It uses isBadFloat, because the usual not-a-number check doesn't work on this board. Room 2's version averages eight analog readings of the voltage divider, works out the thermistor's resistance, and converts it to degrees with the Beta equation. A shorted or unplugged thermistor counts as no reading, and the node sends null, never an old or invented value. |
+| 4:00–4:35 | `station.ino`: `autoControl()`; `TEMP_HYST` and `HUM_HYST` in `config.h` **[Automatic control rule]** | autoControl is the automatic rule. It does nothing in manual mode. With no good reading it turns the output off, to be safe. Otherwise the output goes on when a value reaches its threshold, and off only when every value is below its threshold by the hysteresis margin: one degree, and five percent humidity in Room 1. In between, it keeps its state. |
+| 4:35–5:15 | Slide 4 (Room 1 driver circuit), then `station.ino`: both `driveOutput()` versions, `serviceServo()`, `setOutput()`, `setMode()` **[Outputs: fan, vent, status LED]** | The outputs. In Room 1, driveOutput sets one pin high. That pin feeds the transistor's base through a 1 kilohm resistor, and the transistor switches the motor's 5 volts. A 10 kilohm pull-down keeps the motor off while the board boots, and a diode across the motor absorbs the spike when it stops. In Room 2, driveOutput starts 50 hertz servo pulses from the chip's hardware PWM, and serviceServo stops them after the move. setMode lights the status LED in manual. |
+| 5:15–5:45 | `station.ino`: `setupBle()`, `sendTelemetry()`, `onCommand()`, `handleCommand()`. Slide 5 **[BLE on the node]** | Last, Bluetooth Low Energy. setupBle creates one service with two characteristics: telemetry, which notifies, and command, which the gateway writes. sendTelemetry builds the JSON reading and notifies it. Commands arrive in onCommand, and handleCommand checks them in the loop. An invalid command is ignored as a whole. After any change the node reports at once. Evan takes it from the gateway. |
 
-| # | On screen | Say | Covers |
-|---|---|---|---|
-| 23 | `docs/interfaces.md` | "Everything hangs off these agreed formats: the BLE service and characteristics, the telemetry JSON for each room, the commands, and the MQTT topics. Room 2's reading has `out` set to vent and no humidity fields." | **[Shared interfaces]** |
-| 24 | `station/config.h` (`#define ROOM`, `DEVICE_ID`, `SENSOR_TYPE`, `OUTPUT_TYPE`, pins, `TEMP_MAX_DEFAULT`, `HUM_MAX_DEFAULT`, `TEMP_HYST`, `HUM_HYST`), then `station/station.ino`: `loop()`, `sampleIfDue()`, both `readSensor()` versions, `isBadFloat()`, `autoControl()` | "Both rooms run the same sketch. This one line, ROOM, picks the device ID, the sensor and the output, and the ID is the BLE name and the id in every reading. The loop never blocks. Every five seconds it reads the sensor. Room 1 reads the DHT11 and rejects failed reads. Room 2 reads the thermistor's voltage divider, works out its resistance and converts it to degrees with the Beta equation, and treats a shorted or unplugged thermistor as no reading. In auto, the output turns on at a threshold and off only below it by a margin, and with no good reading it turns off to be safe." | **[Periodic sensing, automatic control, node IDs]** |
-| 25 | `station.ino`: both `driveOutput()` versions, `serviceServo()`, `setOutput()`, `setMode()` | "Room 1's output is one pin that switches the transistor for the motor. Room 2's output is the servo: the pulse comes from the chip's hardware PWM, 20 milliseconds apart, and its length sets the angle. The signal is switched off again after the move, without blocking the loop. We don't use a Servo library, because the one from the Library Manager didn't compile for this board. The status LED lights in manual." | **[Outputs: fan, vent, status LED]** |
-| 26 | `station.ino`: `onCommand()`, `serviceCommand()`, `handleCommand()`, `applySettings()`, `reportIfChanged()`, `sendTelemetry()` | "Commands arrive as JSON on the command characteristic. The BLE callback only saves them; loop handles them, and a command with any invalid field is ignored as a whole. A fan command switches to manual and holds; in Room 2 the same command opens or closes the vent. Mode auto re-evaluates at once; settings change the thresholds, which live in RAM until the next power cycle. After any change the node reports right away, which is what the dashboard waits for." | **[Manual control, back to auto, settings, report after change]** |
-| 27 | `gateway/gateway.ino`: `ScanCallbacks::onResult`, `connectToStation`, `notifyCB` and `publishReading` | "The gateway connects to up to two nodes that advertise our service and a PLANT name. Notifications go into a queue, and loop publishes each one unchanged to that node's telemetry topic, so it didn't need to change when the rooms became different." | **[Gateway gets data from both nodes]** |
-| 28 | `gateway.ino`: `onMqttMessage` | "This is the routing. The gateway takes the device ID out of the command topic, finds that one connection, and writes the command only there. If that node isn't connected, the command is dropped, never sent to the other room." | **[Command routing to the intended node]** |
-| 29 | `gateway.ino`: `ensureWiFi`, `ensureMqtt`, `ClientCallbacks::onDisconnect` | "Wi-Fi and MQTT retry every five seconds without blocking, MQTT resubscribes after reconnecting, and a lost node frees its slot so scanning finds it again." | **[Reconnects]** |
-| 30 | `cloud/middleware/auth.js`, `cloud/routes/users.js` | "Passwords are hashed with bcrypt. Logging in returns a JWT; this middleware checks it on every protected route and answers 401 otherwise." | **[Authentication]** |
-| 31 | `cloud/routes/devices.js`: command and settings routes, then `cloud/lib/iot.js` | "The command endpoint checks the token, that this user owns the room, and that the command is exactly a mode or a fan command, then rebuilds it and publishes it to that room's own IoT topic. It answers 202 with the time it was sent, or 502 if AWS IoT fails. Thresholds are validated, saved in MongoDB first and sent the same way." | **[Command endpoint validates node and command, publishes to its topic]** |
-| 32 | `cloud/models/reading.js` and the IoT rule SQL in `aws/evan-aws.sh` | "Readings are read from DynamoDB newest first; the rule adds the device ID and timestamp." | **[AWS stores node data; endpoints read it]** |
-| 33 | `cloud/public/js/dashboard.js`: `OUTPUTS`, `outputOf()`, `hasHumidity()`, then the command confirmation constants (`pending`, `FAST_POLL_MS`, `CONFIRM_TIMEOUT_MS`) | "The dashboard words each card from the reading: out equal to vent means a vent that is open or closed, anything else a fan, and humidity is shown only if the reading has it. After a command, the card says it's waiting and changes nothing. It polls every two seconds until a reading newer than the command's sent time shows the expected state, and gives up after twenty seconds with a message. That's how the dashboard shows the reported state, not an assumed one." | **[Reported state after commands]** |
-| 34 | `cloud/routes/assistant.js`: `deviceContext`, `roomContext`, `SYSTEM_PROMPT`, the `messages.create` call, the refusal check | "The assistant loads the user's rooms from MongoDB and the last twenty readings of each from DynamoDB first, describes each room by its reported output and sensors, and sends that to Claude Opus 5.5 as JSON in the message, with the question. The system prompt tells it to answer only from that data, name the room, and say when the data can't answer. Claude gets no tools, so it can't send commands, and a refusal becomes a polite message." | **[AI assistant: LLM named, how data is supplied]** |
-| 35 | `.github/workflows/deploy.yml`, `docs/api.md`, README | "Merging to main deploys to Lambda through GitHub OIDC, with no AWS keys stored. Every endpoint is documented in docs/api.md, and the README has setup for each part." | **[Repository, README, API docs]** |
-| 36 | Team on camera or the dashboard | "That's Two-Room Smart Ventilation: two different rooms, a fan and a vent controlled automatically and by hand, per-room commands through AWS IoT, and an assistant that answers from real data. Thanks for watching." | |
+### Slides (Peter)
 
-## After recording
+- **Slide 1: Two-Room Smart Ventilation**
+  - Peter: room nodes · Evan: gateway and AWS · Rafael: website and testing
+  - Each part: demo, then code
+- **Slide 2: Two rooms, two different nodes**
+  - Visual: photo of both nodes with labels (TODO photo)
+  - Room 1 `PLANT-01`: DHT11 → motor fan
+  - Room 2 `PLANT-02`: thermistor → servo vent
+- **Slide 3: Room 2 sensor: thermistor divider**
+  - Visual: circuit sketch: 3.3 V → 10 kΩ → pad `002` → 10 kΩ NTC → GND
+  - Beta equation, B = 3950 (TODO: confirm against the part's datasheet)
+- **Slide 4: Room 1 output: transistor motor driver**
+  - Visual: circuit diagram: pad `006` → 1 kΩ → 2N2222A base; 10 kΩ base to GND; motor between 5 V and collector; 1N4007 across the motor, stripe to 5 V (TODO diagram and photo of the built circuit)
+  - Separate 5 V supply, shared ground
+- **Slide 5: One sketch, two rooms**
+  - Code: `#define ROOM` in `station/config.h`
+  - Code: `loop()` → `serviceCommand()`, `serviceServo()`, `sampleIfDue()`, `reportIfChanged()`
+  - BLE: one service, telemetry (notify) + command (write)
 
-- [ ] Watch it once: 15–20 minutes, user experience then code, each requirement said aloud, no secrets on screen.
-- [ ] Upload to YouTube as **Unlisted**, check that it plays in a private window, and put the link in the README and the report (TODO: demo video link).
+## Part 2: Evan, the gateway and AWS (5:45–11:30)
+
+Demo 5:45–8:10, code 8:10–11:30.
+
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 5:45–6:20 | Camera on the gateway, then its Serial Monitor: the `status:` line and the `published irrigation/…/telemetry` lines. Slide 6 **[BLE from both nodes to the gateway; AWS IoT over MQTT with TLS]** | This is the gateway, an ESP32 DevKit. It is the Bluetooth Low Energy central, connected to both nodes at once. It is also connected to AWS IoT Core over MQTT with TLS, on port 8883, using its own device certificate. The status line shows Wi-Fi ok, MQTT ok and two stations, PLANT-01 and PLANT-02. Every reading it receives is published to that node's own telemetry topic. |
+| 6:20–6:55 | AWS IoT console, MQTT test client subscribed to `irrigation/#`; a teammate presses **Open vent** on Room 2; then the gateway's `command → PLANT-02 sent` line **[Telemetry and commands through AWS IoT Core; command routing]** | In the AWS IoT console, the MQTT test client is subscribed to all of our topics. Telemetry arrives from both rooms every five seconds. Now a command is sent from the website to Room 2. It appears on the topic `irrigation/PLANT-02/command`, and only there. The gateway's log shows it was written to PLANT-02. Nothing was sent to PLANT-01. |
+| 6:55–7:25 | DynamoDB `Readings`: items for `PLANT-01`, then `PLANT-02`. Then the Lambda function `irrigation-app` (code tab only, not Configuration) **[IoT rule stores readings per device; cloud hosting]** | An IoT rule stores every telemetry message in the DynamoDB table Readings. The partition key is the device ID, taken from the topic, and the sort key is the timestamp. Room 1's items have humidity, and Room 2's do not. The website and its API run in one Lambda function behind an API Gateway HTTP API, so there is no server to manage. |
+| 7:25–8:10 | Turn the hotspot off; gateway Serial Monitor shows `wifi=down mqtt=down`; turn it on; `MQTT connected, subscribed to irrigation/+/command`; MQTT test client shows telemetry again (cut the waiting) **[Reconnection after Wi-Fi and MQTT loss]** | Now a reconnection test. I turn off the hotspot that the gateway uses. The log shows Wi-Fi down and MQTT down, and the gateway retries every five seconds. The nodes keep running their automatic control, because that doesn't need the cloud. I turn the hotspot back on. The gateway reconnects to Wi-Fi, reconnects to AWS IoT, subscribes to the command topics again, and readings from both rooms resume. |
+| 8:10–8:50 | `gateway/gateway.ino`: `ScanCallbacks::onResult()`, `connectToStation()`, the `Station` struct **[Gateway connects to both nodes]** | The gateway code is gateway.ino. In the scan callback, onResult, the gateway accepts only a device that advertises our service UUID, has a name starting with PLANT, and isn't already connected. connectToStation then connects, subscribes to the telemetry characteristic, and stores the node's ID with its command characteristic in one of two slots. That table of slots is what makes routing by device ID possible. |
+| 8:50–9:30 | `gateway.ino`: `notifyCB()`, `publishReading()`, then the TLS lines in `setup()`; `gateway/secrets.example.h` (never `secrets.h`) **[MQTT over TLS]** | Readings arrive in notifyCB. It runs on the Bluetooth task, so it only copies the message into a queue. The main loop takes it out, and publishReading reads the id from the JSON, checks it, and publishes the reading unchanged to that node's telemetry topic. In setup, the TLS client gets Amazon's root certificate, the device certificate and its private key. Those are in secrets.h, which is not in the repository. This is the example file. |
+| 9:30–10:15 | Slide 7 (command path), then `cloud/lib/iot.js`: `commandTopic()`, `publishCommand()`; then `gateway.ino`: `onMqttMessage()`, `findStation()` **[A command reaches exactly one node]** | Here is how a command reaches exactly one node. The API calls publishCommand in `cloud/lib/iot.js`, which publishes the JSON to a topic that contains the device ID. The ID is in the topic, not in the payload. The gateway subscribes to the command topics of all nodes. In onMqttMessage it takes the ID out of the topic, calls findStation to get that one connection, and writes the command to that node's characteristic only. If that node isn't connected, the command is dropped and logged. It is never sent to the other room. |
+| 10:15–10:45 | `gateway.ino`: `ensureWiFi()`, `ensureMqtt()`, `ClientCallbacks::onDisconnect()` **[Reconnection code]** | Reconnection is three functions. ensureWiFi and ensureMqtt run on every pass of the loop and retry every five seconds without blocking. ensureMqtt subscribes again after each reconnect. When a node drops, onDisconnect frees its slot and starts scanning, so the node is found again when it comes back. |
+| 10:45–11:10 | `aws/evan-aws.sh`: the rule SQL and the IoT policy; then `cloud/models/reading.js`: `latest()` **[IoT rule and DynamoDB]** | The AWS side is created by one script, `aws/evan-aws.sh`. This is the rule's SQL: select everything, add the device ID from the topic and a timestamp, from the telemetry topics. The gateway's IoT policy allows only our client ID and our topics. The API reads the stored readings with latest, newest first. |
+| 11:10–11:30 | `cloud/lambda.js`, then `.github/workflows/deploy.yml` **[Cloud hosting and deployment]** | lambda.js wraps the same Express app for Lambda. This GitHub Actions workflow deploys the site when we merge to main. It signs in through OpenID Connect, so no AWS keys are stored. Rafael shows the website. |
+
+### Slides (Evan)
+
+- **Slide 6: Architecture**
+  - Visual: architecture diagram: 2 nodes → BLE → ESP32 gateway → MQTT/TLS (port 8883) → AWS IoT Core → IoT rule → DynamoDB; Lambda + API Gateway → website
+- **Slide 7: How a command reaches one node**
+  - Visual: flow diagram: website → `POST /api/devices/:id/command` → `publishCommand()` → topic `irrigation/PLANT-02/command` → gateway `onMqttMessage()` → BLE write to `PLANT-02` only
+- **Slide 8: MQTT topics**
+  - `irrigation/{id}/telemetry`: gateway → AWS
+  - `irrigation/{id}/command`: AWS → gateway
+  - The gateway subscribes to `irrigation/+/command`
+- **Slide 9: Storing readings**
+  - Code: rule SQL `SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'`
+  - DynamoDB `Readings`: partition key `deviceId`, sort key `ts`
+- **Slide 10: Reconnection**
+  - Code: `ensureWiFi()`, `ensureMqtt()` in `gateway.ino`: retry every 5 s
+  - Code: `ClientCallbacks::onDisconnect()`: free the slot, scan again
+  - Rooms keep their automatic control while offline
+
+## Part 3: Rafael, the website, the assistant and testing (11:30–18:00)
+
+Demo 11:30–15:55, code 15:55–18:00.
+
+| Time | On screen (shot or slide) | Says |
+|---|---|---|
+| 11:30–11:55 | Home page, scroll; References page; device toolbar at phone width, then tablet width **[Project pages; third-party resources and AI-tool use; responsive design]** | This is the website. The home page explains the project, the sensors and outputs, what is automatic, the architecture and the team. The references page lists the third-party libraries and services, and how we used AI tools. The design is mobile first. Here it is at phone width, and at tablet width. |
+| 11:55–12:30 | Create account (show the password-mismatch message once), log in, then **Add a room** twice: `PLANT-01` as Room 1, `PLANT-02` as Room 2 **[Accounts and device registration]** | I create an account. The form checks the username and that the two passwords match, and the server stores only a bcrypt hash of the password. Logging in returns a token that the page sends with every request. Now I register my devices: PLANT-01 as Room 1 and PLANT-02 as Room 2. Each node belongs to one account, and no other account can see it or control it. |
+| 12:30–12:55 | Dashboard: both cards; wait for one update **[Dashboard shows both nodes with reported state]** | Each room has its own card, updated every five seconds. Room 1 shows temperature, humidity, mode and its fan. Room 2 shows temperature, mode and its vent, with no humidity, because that node doesn't measure it. Everything on a card is what the node reported. |
+| 12:55–13:40 | Room 1 card: **Manual**, then **Fan off**; camera on Room 1's status LED. Then Room 2 card: **Open vent**; camera on both nodes **[Manual control; reported state; per-node commands]** | Manual control. I switch Room 1 to manual and turn its fan off. The card says the command was sent and it is waiting for PLANT-01 to confirm. It changes nothing until a new reading from the node shows manual and fan off. The status LED on the node is lit, and Room 2 is untouched. Now Open vent on Room 2. The flap opens, and only Room 2 goes to manual. That is our test of per-node commands: a command for one room never changes the other. |
+| 13:40–14:10 | Both cards: **Auto**. Then Room 2: lower the temperature threshold below the reading, save; set it back **[Back to auto; automatic settings per node]** | Auto hands each room back to its sensor, and the status LEDs turn off. Thresholds are per room too. I lower Room 2's temperature threshold below its current reading. The API validates it, saves it and sends it to Room 2, and the vent opens once the node reports the new value. Then I set it back. |
+| 14:10–14:50 | Unplug Room 2's node; press **Open vent**; the card's failure message; the "Offline?" line; plug the node back in; gateway log, then the card (cut the waiting) **[Error feedback; reconnection after BLE loss]** | Error feedback. I unplug Room 2 and send it a command. After twenty seconds the card says PLANT-02 hasn't confirmed and may be offline, and it keeps showing the last state the node reported. After thirty seconds without a reading, the card also marks the room as possibly offline. I plug it back in. The gateway reconnects over Bluetooth by itself, and the readings resume. |
+| 14:50–15:05 | Log out; open `/api/devices` in the second tab: status 401 **[Authentication on protected endpoints]** | Protection is in the API, not only in the page. Logged out, a request for my devices with no token gets a 401. |
+| 15:05–15:55 | Log in; Assistant page; ask the three questions in the Says column one after another **[AI assistant: both devices, Room 2 humidity, a question the data can't answer]** | The assistant is our extra credit. It loads my rooms and their last twenty readings, and then asks Claude with that data. "Which room is warmer, and what is each output doing?" It names both rooms, quotes their numbers, and says fan for Room 1 and vent for Room 2. "What is the humidity in Room 2?" It says that room has no humidity data. "What was Room 1's temperature last month?" It says the data can't answer that. And it cannot send commands. |
+| 15:55–16:20 | `cloud/routes/users.js`, then `cloud/middleware/auth.js` **[Accounts and authentication code]** | Now the code. In `routes/users.js`, registering hashes the password with bcrypt, and logging in returns a JSON Web Token. The middleware in auth.js checks that token, in the X-Auth header, on every protected route, and answers 401 without it. |
+| 16:20–16:50 | `cloud/routes/devices.js`: `findOwnedDevice()`, `buildCommand()`, the `POST /devices/:id/command` route, the `PUT /devices/:id/settings` route **[Cloud API: validated, device-specific commands]** | In `routes/devices.js`, findOwnedDevice makes sure the room belongs to the logged-in user. buildCommand accepts only a mode command or a fan command, and rebuilds it with the known fields only. The route publishes it and answers 202 with the time it was sent, or 502 if AWS IoT fails. Thresholds are range checked and saved in MongoDB before they are sent. |
+| 16:50–17:20 | `cloud/public/js/dashboard.js`: `outputOf()`, `hasHumidity()`, `sendCommand()`, `startPending()`, `checkPending()`. Slide 13 **[Reported state after commands; error feedback]** | In dashboard.js, outputOf and hasHumidity word each card from the reading itself. After sendCommand, startPending makes the page poll every two seconds, and checkPending looks for a reading that is newer than the command and shows the expected state. If none arrives in twenty seconds, it reports the failure. That is how we show reported state, never assumed state. |
+| 17:20–17:40 | `cloud/routes/assistant.js`: `deviceContext()`, `roomContext()`, `SYSTEM_PROMPT`, the `messages.create` call **[AI assistant code]** | In `routes/assistant.js`, deviceContext and roomContext gather the data first. The system prompt tells Claude to answer only from that data, and to say so when it can't. Claude gets no tools. |
+| 17:40–18:00 | README, `docs/api.md`, a commented function; then Slide 15 **[Repository, README, code comments]** | The README has setup steps for every part, `docs/api.md` documents every endpoint, and the code is commented throughout. That is Two-Room Smart Ventilation. Thanks for watching. |
+
+### Slides (Rafael)
+
+- **Slide 11: The website**
+  - Pages: Home, Dashboard, Assistant, References, Log in, Create account
+  - Mobile first: breakpoints at 600 px and 992 px
+- **Slide 12: Accounts and protected endpoints**
+  - `POST /api/users`, `POST /api/auth` → token
+  - `X-Auth` header on every `/api/devices…` and `/api/assistant` request
+  - No token → 401
+- **Slide 13: Reported state, not assumed state**
+  - Visual: timeline: button → 202 with `sentAt` → poll every 2 s → reading newer than `sentAt` → "Confirmed", or failure message after 20 s
+  - Code: `sendCommand()`, `startPending()`, `checkPending()` in `dashboard.js`
+- **Slide 14: AI assistant (extra credit)**
+  - Data first: rooms from MongoDB, last 20 readings per room from DynamoDB
+  - Code: `deviceContext()`, `roomContext()`, `SYSTEM_PROMPT` in `routes/assistant.js`
+  - Read only: no tools, no commands
+- **Slide 15: What we tested**
+  - Visual: table of tests and results: per-node routing · back to auto · logged-out 401 · node unplugged · Wi-Fi off and on (TODO: fill in the results after testing; leave out any test that wasn't run)
+
+## Requirement coverage
+
+Times are the planned ones. After the final edit, replace them with the real timestamps.
+
+| Graded item | How it is addressed | Speaker | Demo | Code |
+|---|---|---|---|---|
+| Sensor nodes: two nodes with unique IDs, sensors and outputs | Room 1 `PLANT-01` (DHT11, motor fan), Room 2 `PLANT-02` (thermistor, servo vent), status LED each; one sketch selected by `ROOM` | Peter | 0:22–1:05 | 2:35–3:10, 4:35–5:15 |
+| Periodic sensing and automatic control | Reading every 5 s; `autoControl()` with hysteresis; output off without a good reading | Peter | 1:05–2:35 | 3:10–4:35 |
+| BLE between the nodes and the gateway | Node: `setupBle()`, notify and write characteristics. Gateway: central for both nodes | Peter, Evan | 5:45–6:20 | 5:15–5:45, 8:10–8:50 |
+| Gateway | ESP32: BLE to MQTT bridge, command routing by device ID | Evan | 5:45–6:55 | 8:10–10:15 |
+| AWS IoT (MQTT over TLS) | Device certificate, port 8883, topics `irrigation/{id}/telemetry` and `irrigation/{id}/command`, IoT policy | Evan | 5:45–6:55 | 8:50–9:30, 10:45–11:10 |
+| Cloud backend and APIs | IoT rule → DynamoDB `Readings`; Express API in Lambda behind API Gateway; MongoDB for users and devices | Evan, Rafael | 6:55–7:25 | 10:45–11:30, 15:55–16:50 |
+| Accounts and device registration | `POST /api/users`, `POST /api/auth`, `POST /api/devices`; bcrypt hashes; one owner per node | Rafael | 11:55–12:30 | 15:55–16:20 |
+| Authentication on protected endpoints | `middleware/auth.js` on every device and assistant route; 401 without a token | Rafael | 14:50–15:05 | 15:55–16:20 |
+| Dashboard: both nodes with reported state | One card per room, built from what each node reports | Rafael | 12:30–12:55 | 16:50–17:20 |
+| Device controls: auto and manual, back to auto | Mode and output buttons; `{"cmd":"mode"}` and `{"cmd":"fan"}` | Rafael (node side: Peter) | 12:55–14:10 | 16:20–16:50, 5:15–5:45 |
+| Device controls: reported state after a command | The card waits for a reading newer than the command | Rafael | 12:55–13:40 | 16:50–17:20 |
+| Device controls: per-node commands | Device ID in the topic; the gateway writes to one node | Evan, Rafael | 6:20–6:55, 12:55–13:40 | 9:30–10:15 |
+| Device controls: automatic settings per node | `PUT /api/devices/:id/settings`, validated, saved, sent to that node | Rafael | 13:40–14:10 | 16:20–16:50 |
+| Device controls: error feedback | Failure message after 20 s without confirmation; "Offline?" after 30 s; 502 when AWS IoT can't be reached | Rafael | 14:10–14:50 | 16:20–17:20 |
+| Project pages (project, team, references) | `index.html`, `references.html`, nav on every page | Rafael | 11:30–11:55 | |
+| Responsive design | Mobile-first CSS with media queries at 600 px and 992 px | Rafael | 11:30–11:55 | |
+| Third-party resources and AI-tool use | References page; said aloud at 11:30 | Rafael | 11:30–11:55 | |
+| Repository, README, code comments | README setup per part, `docs/api.md`, comments in every file | Rafael | | 17:40–18:00 |
+| AI assistant (extra credit): both devices | Question about which room is warmer and each output | Rafael | 15:05–15:55 | 17:20–17:40 |
+| AI assistant: Room 2's humidity, which is not in the data | The assistant says that room has no humidity data | Rafael | 15:05–15:55 | 17:20–17:40 |
+| AI assistant: a question the data can't answer | Last month's temperature | Rafael | 15:05–15:55 | 17:20–17:40 |
+| Reconnection after Wi-Fi and MQTT loss | `ensureWiFi()`, `ensureMqtt()`, resubscribe | Evan | 7:25–8:10 | 10:15–10:45 |
+| Reconnection after BLE loss | `ClientCallbacks::onDisconnect()` frees the slot and rescans; the node advertises again | Rafael (demo), Evan (code) | 14:10–14:50 | 10:15–10:45 |
+
+## TODOs for the team
+
+- [ ] **All:** build and test both rooms end to end before recording. Until then every line of narration is intended behaviour. After the rehearsal, correct anything that differs and log it in `docs/log.md`.
+- [ ] **All:** write the practised threshold values and sensor reaction times into "Before recording".
+- [ ] **Peter:** photos of both built circuits and of the two nodes together (Slides 2 and 4); circuit diagrams for Slides 3 and 4. Check that the built circuits match `station/WIRING.md` (resistor values, diode direction, pads `006`, `008`, `002`, `011`).
+- [ ] **Peter:** confirm the thermistor's 10 kΩ and B = 3950 values from its datasheet, and compare Room 2's reading with a thermometer (`THERM_OFFSET_C`).
+- [ ] **Peter:** in the Room 1 shot, say what actually starts the fan in your take (humidity or temperature).
+- [ ] **Evan:** the architecture diagram for Slide 6 (also needed by the report as `docs/img/architecture.png`) and the command-path diagram for Slide 7.
+- [ ] **Evan:** record the AWS console shots on your screen in us-east-2. Show the Lambda's code tab only; its Configuration tab has the environment variables, which are secret.
+- [ ] **Evan:** practise the hotspot test and note how long the gateway takes to reconnect, so the cut is honest.
+- [ ] **Rafael:** decide how device registration is shown on camera (see "Before recording").
+- [ ] **Rafael:** run the tests on Slide 15 and fill in the results. Leave out any test that was not run.
+- [ ] **Rafael:** check that the three assistant answers on recording day match the narration; if an answer is worded differently, describe what it actually said.
+- [ ] **All:** the roles said in the opening shot must agree with the Team section of the home page (`cloud/public/index.html`), the README and the contribution table in `docs/report.md`.
+- [ ] **All:** watch the final cut once: 15–20 minutes, each requirement said aloud, no secrets on screen. Put the real timestamps in the coverage table.
+- [ ] **All:** upload to YouTube as **Unlisted**, check that it plays in a private window, and put the link in the README and the report (TODO: demo video link).
