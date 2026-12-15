@@ -138,9 +138,9 @@ Pin numbers are Arduino pins with the board set to Adafruit Feather nRF52840 Exp
 
 | Signal | Pad on the board | Arduino pin | Name in `config.h` | Wiring |
 |---|---|---|---|---|
-| Sensor power, 3.3 V | `VCC` (switched on through P0.13, which has no pad) | 25 | `VCC_EN_PIN` | DHT11 `+` |
+| Sensor power, 3.3 V | `031` (a pin the sketch drives HIGH) | 21 | `SENSOR_PWR_PIN` | DHT11 `+` |
 | Ground | `GND` | — | — | DHT11 `−`, both LED resistors |
-| DHT11 data | `008` | 12 | `DHT_PIN` | DHT11 `S` |
+| DHT11 data | `002` | 18 | `DHT_PIN` | DHT11 `out` / `S` |
 | Output LED (the "fan") | `006` | 11 | `OUTPUT_PIN` | pad → LED → 220–330 Ω → `GND` |
 | Status LED | `011` | 23 | `STATUS_LED_PIN` | pad → LED → 220–330 Ω → `GND` |
 

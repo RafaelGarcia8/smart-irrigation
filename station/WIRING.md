@@ -21,7 +21,7 @@ library** by Adafruit (let the IDE add "Adafruit Unified Sensor").
 ## Safety rules (read first)
 
 1. **Only 3.3 V ever touches a board pin.** The board's pads are not 5 V tolerant. The DHT11 is
-   powered from the board's `VCC` pad (3.3 V), never from 5 V or `RAW`/`B+`.
+   powered from pad `031` (3.3 V, switched on by the sketch), never from 5 V or `RAW`/`B+`.
 2. **Every LED has its own series resistor** (220–330 Ω). An LED wired straight from a pad to
    `GND` can damage the pad.
 3. **Unplug USB before moving any wire.**
@@ -39,9 +39,9 @@ placed by position lands one pad off (for example the DHT11's power on `RST` and
 
 | Signal | Pad label on the board | nRF name | Arduino pin | Name in `config.h` |
 |---|---|---|---|---|
-| Sensor power (3.3 V out) | `VCC` (switched on by the sketch through P0.13 = pin 25, which has no pad) | P0.13 | 25 | `VCC_EN_PIN` |
+| Sensor power (3.3 V out) | `031` (the sketch drives it HIGH; the DHT11 draws under 3 mA) | P0.31 | 21 | `SENSOR_PWR_PIN` |
 | Ground | `GND` | — | — | — |
-| DHT11 data | `008` | P0.08 | 12 | `DHT_PIN` |
+| DHT11 data | `002` | P0.02 | 18 | `DHT_PIN` |
 | Output LED (the "fan") | `006` | P0.06 | 11 | `OUTPUT_PIN` |
 | Status LED | `011` | P0.11 | 23 | `STATUS_LED_PIN` |
 
@@ -61,9 +61,10 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
 2. DHT11 module. Wire by the labels printed on its PCB, never by pin position: the order differs
    between makes (the ELEGOO kit module is `S`, `+`, `−`; the replacement modules we bought are
    `+`, `out`, `−`, with data in the middle):
-   - `+` / VCC → board **`VCC`**
+   - `+` / VCC → board pad **`031`** (not the `VCC` pad: on our clone boards it gave no usable power)
    - `−` → board **`GND`**
-   - `S` (signal) → board pad **`008`**
+   - `out` / `S` (data) → board pad **`002`** (not `008`: with the DHT11 on `008` the board would
+     not start up on USB)
 3. In `config.h` set `#define ROOM 1` for the Room 1 board or `#define ROOM 2` for the Room 2
    board. Upload (if the board doesn't show up, double-tap its reset to enter the bootloader).
 4. **Test.** Open the Serial Monitor (115200). You should see once (with `PLANT-02` on the Room 2
@@ -78,16 +79,17 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
    {"id":"PLANT-01","temp":23,"hum":41,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
    ```
    with believable `temp` and `hum` (the numbers above only show the format). If instead it
-   prints `DHT read failed ...` and `"temp":null,"hum":null` every time: measure `VCC` to `GND`
-   with the multimeter (3.3 V expected; if 0 V, set `VCC_ON_LEVEL` to `LOW` in `config.h` and
-   upload again), then check that the `S` wire really is on the pad labelled `008`.
+   prints `DHT read failed ...` and `"temp":null,"hum":null` every time: check that the `+` wire is on the pad labelled `031` and the data wire on the pad labelled `002`
+   (with a multimeter, `031` to `GND` should read about 3.3 V). An occasional
+   `DHT read failed` line is normal: the sketch retries, and the reading only goes to `null`
+   after several failed samples in a row.
 
-**How to tell a faulty DHT11 module.** If the board disappears from USB (the serial port vanishes
+**If the board drops off USB when the sensor is connected.** If the board disappears from USB (the serial port vanishes
 and the Serial Monitor stops) the moment the module's power wires are connected, and comes back
-when the module or its ground wire is removed, the module is shorted inside. Check the `+`/`−`
-order once more; if it is right, **replace the module**. No wiring or firmware change fixes it,
-and leaving it connected can damage the board. This happened with the DHT11 from our kit
-(`docs/log.md`, Dec 14).
+when the module or its ground wire is removed, first check the `+`/`−` order and that the wires are on pads `031` and `002`. We saw exactly this
+with the sensor on the `VCC` pad and pad `008`, and moving it to `031` and `002` cured it
+(`docs/log.md`, Dec 14 and 15). Only if it still happens on the right pads is the module
+shorted inside: replace it.
 
 ## Stage 2: output LED (stands in for the fan)
 
@@ -103,7 +105,7 @@ and leaving it connected can damage the board. This happened with the DHT11 from
 7. Unplug. LED long leg → pad **`011`**; short leg → **220–330 Ω** → `GND`.
 8. **Test.** Plug in. The LED is off (the node starts in AUTO). It lights when the node is put in
    MANUAL (stage 4, or the website's manual switch). Quick check without BLE: temporarily move
-   the LED's long leg to `VCC`: it should light; move it back.
+   the LED's long leg to pad `031`: it should light; move it back.
 
 ## Stage 4: commands
 

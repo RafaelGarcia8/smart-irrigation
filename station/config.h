@@ -4,7 +4,7 @@
 //   ROOM 1 → "PLANT-01"
 //   ROOM 2 → "PLANT-02"
 //
-// As built, both rooms are the SAME circuit: a DHT11 (temperature + humidity, data on pad 008),
+// As built, both rooms are the SAME circuit: a DHT11 (temperature + humidity, power from pad 031, data on pad 002),
 // an LED on pad 006 that stands in for the fan (lit = the fan would be running), and a status
 // LED on pad 011. Two more parts are supported as room 2 options but are NOT built: an NTC
 // thermistor (temperature only) instead of the DHT11, and an SG90 servo vent flap instead of
@@ -68,13 +68,17 @@
 // ---------------------------------------------------------------- pins
 //                                  Arduino   nice!nano pad   nRF name   used for
 // Every node:
-const int VCC_EN_PIN     = 25;   // 25        (no pad)        P0.13      switches the 3.3 V "VCC" pad that powers the sensor
-const int VCC_ON_LEVEL   = HIGH; //                                      HIGH = VCC on (if VCC measures 0 V, try LOW)
+const int SENSOR_PWR_PIN = 21;   // 21        "031"           P0.31      sensor supply: driven HIGH (3.3 V) to power the DHT11's "+".
+                                 //                                      On our clone boards the "VCC" pad gave no usable power, and
+                                 //                                      a DHT11 draws under 3 mA, which a GPIO pin can supply.
+const int VCC_EN_PIN     = 25;   // 25        (no pad)        P0.13      on a genuine nice!nano this switches the "VCC" pad (unused as built)
+const int VCC_ON_LEVEL   = HIGH; //                                      HIGH = VCC on
 const int OUTPUT_PIN     = 11;   // 11        "006"           P0.06      fan output: the LED (through its resistor) that stands in for the fan
                                  //                                      optional vent servo: its signal (orange wire)
 const int STATUS_LED_PIN = 23;   // 23        "011"           P0.11      status LED: lit while the node is in MANUAL mode
 // DHT11 nodes (both rooms as built):
-const int DHT_PIN        = 12;   // 12        "008"           P0.08      DHT11 data
+const int DHT_PIN        = 18;   // 18        "002"           P0.02      DHT11 data. (Pad "008" was tried first: with the DHT11 on it
+                                 //                                      the clone board would not start up on USB.)
 #define DHT_TYPE DHT11           // blue case = DHT11 (white = DHT22)
 // Optional thermistor node only (not built):
 const int THERM_PIN      = 18;   // 18 (A4)   "002"           P0.02/AIN0 thermistor divider midpoint (analog input)
@@ -110,6 +114,12 @@ const int SERVO_MIN_US = 544;            // pulse length for 0°, µs   (same va
 const int SERVO_MAX_US = 2400;           // pulse length for 180°, µs  library, which suit the SG90)
 
 // ---------------------------------------------------------------- behaviour
+// A DHT11 read sometimes fails (about half of single reads did on our boards), so a failed read
+// is retried, and a short gap is bridged with the last good values.
+const int READ_ATTEMPTS = 3;                 // tries per sample before the sample counts as failed
+const unsigned long READ_RETRY_MS = 1100;    // wait between tries (a DHT11 needs at least 1 s between reads)
+const int HOLD_CYCLES = 2;                   // failed samples in a row that still report the last good values;
+                                             // after that the node reports no reading and turns the output off
 const unsigned long SAMPLE_MS = 5000;   // read the sensor and report every 5 s
 const unsigned long MIN_GAP_MS = 150;   // shortest gap between two notifications (don't flood the gateway)
 

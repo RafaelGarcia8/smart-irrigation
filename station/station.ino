@@ -178,7 +178,7 @@ void readSensor() {
   if (isBadFloat(t) || isBadFloat(h) || (t == 0.0f && h == 0.0f) ||
       t < -40.0f || t > 80.0f || h < 0.0f || h > 100.0f) {
     readingOk = false;
-    Serial.println("DHT read failed (check VCC, and the data wire on pad 008)");
+    Serial.println("DHT read failed (check the + wire on pad 031 and the data wire on pad 002)");
     return;
   }
   temp = t;
@@ -397,11 +397,27 @@ void sendTelemetry() {
   else telemetry.write(buf, n);                          // keep the read value fresh for nRF Connect
 }
 
-// Every SAMPLE_MS: read the sensor, apply the AUTO rule, send the reading (the 5 s report)
+// Every SAMPLE_MS: read the sensor, apply the AUTO rule, send the reading (the 5 s report).
+// A failed read is tried again after READ_RETRY_MS, up to READ_ATTEMPTS times, without blocking
+// loop(). If every try fails, the last good values are still reported for up to HOLD_CYCLES
+// samples in a row; after that the node reports no reading and autoControl() turns the output off.
 void sampleIfDue() {
-  if (millis() - lastSampleMs < SAMPLE_MS) return;
+  static int readTries = 0;        // failed tries so far in this sample
+  static int missedSamples = 0;    // samples in a row where every try failed
+  if (millis() - lastSampleMs < (readTries > 0 ? READ_RETRY_MS : SAMPLE_MS)) return;
   lastSampleMs = millis();
-  readSensor();
+  bool wasOk = readingOk;
+  readSensor();                    // sets readingOk; leaves temp/hum untouched when it fails
+  if (readingOk) {
+    readTries = 0;
+    missedSamples = 0;
+  } else if (++readTries < READ_ATTEMPTS) {
+    readingOk = wasOk;             // not decided yet: keep the previous state and try again shortly
+    return;
+  } else {
+    readTries = 0;
+    if (wasOk && ++missedSamples <= HOLD_CYCLES) readingOk = true;   // bridge the gap with the last good values
+  }
   autoControl();
   sendTelemetry();
 }
@@ -475,7 +491,9 @@ void setup() {
   pinMode(STATUS_LED_PIN, OUTPUT);
   digitalWrite(STATUS_LED_PIN, LOW);
 
-  if (VCC_EN_PIN >= 0) {             // nice!nano: switch on the VCC pad that powers the sensor
+  pinMode(SENSOR_PWR_PIN, OUTPUT);   // power the sensor from pad 031 (see config.h)
+  digitalWrite(SENSOR_PWR_PIN, HIGH);
+  if (VCC_EN_PIN >= 0) {             // genuine nice!nano: also switch on its VCC pad (harmless on clones)
     pinMode(VCC_EN_PIN, OUTPUT);
     digitalWrite(VCC_EN_PIN, VCC_ON_LEVEL);
   }
