@@ -58,6 +58,12 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
 - 1 LED (any colour) + 1 × 220 Ω resistor: status LED
 - 3–6 V DC motor + fan blade
 - PN2222 NPN transistor, 1N4007 diode, 1 × 1 kΩ resistor, 1 × 10 kΩ resistor
+  - A **2N2222A** in the same black TO-92 case works the same way. A few 2N2222A parts have the
+    legs in the opposite order (C-B-E instead of E-B-C); the base is in the middle either way, so
+    if the motor never spins, unplug power and turn the transistor around 180°.
+  - The **1N4007** is a small black cylinder with a silver band on one end and two wire legs. It is
+    not the tilt switch (a metal can that rattles) or a capacitor. **Do not power the motor without
+    it**: use the LED in stage 3a until you have the diode.
 - Power Supply Module + its 9 V adapter (or the 9 V battery and snap lead)
 - Optional, for testing before the motor is wired: 1 red LED + 1 × 330 Ω resistor
 - Jumper wires
