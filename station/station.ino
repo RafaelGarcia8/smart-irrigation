@@ -178,7 +178,7 @@ void readSensor() {
   if (isBadFloat(t) || isBadFloat(h) || (t == 0.0f && h == 0.0f) ||
       t < -40.0f || t > 80.0f || h < 0.0f || h > 100.0f) {
     readingOk = false;
-    Serial.println("DHT read failed (check the + wire on pad 031 and the data wire on pad 002)");
+    Serial.println("DHT read failed (check the sensor's + and data connections: station/WIRING.md)");
     return;
   }
   temp = t;
@@ -491,8 +491,12 @@ void setup() {
   pinMode(STATUS_LED_PIN, OUTPUT);
   digitalWrite(STATUS_LED_PIN, LOW);
 
-  pinMode(SENSOR_PWR_PIN, OUTPUT);   // power the sensor from pad 031 (see config.h)
+  pinMode(SENSOR_PWR_PIN, OUTPUT);   // power the sensor from a pin (see config.h)
   digitalWrite(SENSOR_PWR_PIN, HIGH);
+  if (SENSOR_GND_PIN >= 0) {         // room 2: a second pin held LOW is the sensor's ground
+    pinMode(SENSOR_GND_PIN, OUTPUT);
+    digitalWrite(SENSOR_GND_PIN, LOW);
+  }
   if (VCC_EN_PIN >= 0) {             // genuine nice!nano: also switch on its VCC pad (harmless on clones)
     pinMode(VCC_EN_PIN, OUTPUT);
     digitalWrite(VCC_EN_PIN, VCC_ON_LEVEL);

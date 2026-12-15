@@ -4,7 +4,7 @@
 //   ROOM 1 → "PLANT-01"
 //   ROOM 2 → "PLANT-02"
 //
-// As built, both rooms are the SAME circuit: a DHT11 (temperature + humidity, power from pad 031, data on pad 002),
+// As built, both rooms are the SAME circuit: a DHT11 (temperature + humidity, data on pad 002, powered from a pin: see the pins section),
 // an LED on pad 006 that stands in for the fan (lit = the fan would be running), and a status
 // LED on pad 011. Two more parts are supported as room 2 options but are NOT built: an NTC
 // thermistor (temperature only) instead of the DHT11, and an SG90 servo vent flap instead of
@@ -68,7 +68,17 @@
 // ---------------------------------------------------------------- pins
 //                                  Arduino   nice!nano pad   nRF name   used for
 // Every node:
-const int SENSOR_PWR_PIN = 21;   // 21        "031"           P0.31      sensor supply: driven HIGH (3.3 V) to power the DHT11's "+".
+// The DHT11 is powered from GPIO pins, and the two boards are wired differently:
+//   room 1: "+" by jumper to pad 031, "−" by jumper to the GND rail, data by jumper to pad 002
+//   room 2: the module is plugged straight in beside the board with no jumpers, so "+" meets
+//           pad 029, data meets pad 002 and "−" meets pad 115, which the sketch holds LOW as ground
+#if ROOM == 1
+const int SENSOR_PWR_PIN = 21;   // 21        "031"           P0.31      sensor supply: driven HIGH (3.3 V) to power the DHT11's "+"
+const int SENSOR_GND_PIN = -1;   //                                      -1 = not used: "−" goes to a real GND
+#else
+const int SENSOR_PWR_PIN = 20;   // 20        "029"           P0.29      sensor supply: driven HIGH (3.3 V)
+const int SENSOR_GND_PIN = 3;    // 3         "115"           P1.15      sensor ground: driven LOW
+#endif
                                  //                                      On our clone boards the "VCC" pad gave no usable power, and
                                  //                                      a DHT11 draws under 3 mA, which a GPIO pin can supply.
 const int VCC_EN_PIN     = 25;   // 25        (no pad)        P0.13      on a genuine nice!nano this switches the "VCC" pad (unused as built)

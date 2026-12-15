@@ -59,7 +59,7 @@ Demo 0:00–2:35, code 2:35–5:45.
   - Each: DHT11 → fan LED, plus a status LED
 - **Slide 3: The node circuit**
   - Visual: circuit diagram (TODO diagram and photo of one built node)
-  - DHT11: `+` → pad `031` (3.3 V from a pin), `−` → `GND`, data → pad `002` (pin 18)
+  - DHT11: data → pad `002` (pin 18); `+` → a pin driven HIGH (Room 1 `031`, Room 2 `029`); `−` → `GND` (Room 2: pad `115`, driven LOW)
   - Fan LED: pad `006` (pin 11) → LED → 220–330 Ω → `GND`
   - Status LED: pad `011` (pin 23) → LED → 220–330 Ω → `GND`
 - **Slide 4: Automatic control rule with hysteresis**
@@ -180,7 +180,7 @@ Times are the planned ones. After the final edit, replace them with the real tim
 
 - [ ] **All:** fit the replacement DHT11 modules, then build and test both rooms end to end before recording. Until then every line of narration is intended behaviour. After the rehearsal, correct anything that differs and log it in `docs/log.md`.
 - [ ] **All:** write the practised threshold values and sensor reaction times into "Before recording".
-- [ ] **Peter:** photo of the two nodes together (Slide 2) and of one built node (Slide 3); the circuit diagram for Slide 3 and the hysteresis diagram for Slide 4. Check that both built circuits match `station/WIRING.md` (a resistor on each LED, wires on the pads labelled `031`, `002`, `006` and `011`, found by label and not by counting pins).
+- [ ] **Peter:** photo of the two nodes together (Slide 2) and of one built node (Slide 3); the circuit diagram for Slide 3 and the hysteresis diagram for Slide 4. Check that both built circuits match `station/WIRING.md` (a resistor on each LED, sensor connections as in the guide (Room 1 on `031` and `002` by wire; Room 2 plugged in on `029`, `002`, `115`), LEDs on `006` and `011`, found by label and not by counting pins).
 - [ ] **Peter:** in the Room 1 shot, say what actually turns the fan LED on in your take (humidity or temperature), and check that Room 2's LED really stays off.
 - [ ] **Peter:** time how long Room 1 takes to recover to `fan OFF` after breathing on the sensor, so the cut at 1:52 is honest.
 - [ ] **Evan:** the architecture diagram for Slide 6 (also needed by the report as `docs/img/architecture.png`) and the command-path diagram for Slide 7.
