@@ -13,13 +13,13 @@
 // FEATHER's Arduino numbers; next to each is the pad label printed on the nice!nano and the nRF
 // port name. Each one was checked against the core's variants/feather_nrf52840_express/variant.cpp.
 // Wiring, step by step: station/WIRING.md.
-// Libraries: ArduinoJson 7; room 1 also needs "DHT sensor library" by Adafruit (+ Adafruit Unified
-// Sensor). Room 2 needs no extra library (the servo pulse comes from the core's hardware PWM).
+// Libraries: ArduinoJson 7 and "DHT sensor library" by Adafruit (+ Adafruit Unified Sensor).
+// The optional servo output needs no extra library (its pulse comes from the core's hardware PWM).
 #pragma once
 
 // ---------------------------------------------------------------- which room is this board?
 #ifndef ROOM
-#define ROOM 1                 // 1 = PLANT-01 (DHT11 + fan), 2 = PLANT-02 (thermistor + vent servo)
+#define ROOM 1                 // 1 = PLANT-01, 2 = PLANT-02 (both: DHT11 + LED standing in for a fan)
 #endif
 
 // Names for the choices below (don't change)
@@ -34,15 +34,18 @@
   #define OUTPUT_TYPE OUTPUT_FAN
 #elif ROOM == 2
   #define DEVICE_ID   "PLANT-02"
-  // Room 2's sensor is the thermistor by default. If no thermistor is available, build room 2
-  // with a second DHT11 instead (same wiring as room 1's sensor, data on pad 008): change the
-  // next define to SENSOR_DHT11. The node then also reports humidity and uses humMax, and the
-  // website shows it, because the dashboard follows what each node reports.
+  // As built, room 2 is the SAME circuit as room 1: a DHT11 and an LED on pad 006 that stands
+  // in for the fan (on = the fan would be running). The firmware also supports a thermistor
+  // (SENSOR_NTC, temperature only) and a servo vent flap (OUTPUT_VENT) for this room: change the
+  // two defines below if those parts are fitted. The website follows whatever the node reports.
   #ifndef ROOM2_SENSOR
-  #define ROOM2_SENSOR SENSOR_NTC
+  #define ROOM2_SENSOR SENSOR_DHT11
+  #endif
+  #ifndef ROOM2_OUTPUT
+  #define ROOM2_OUTPUT OUTPUT_FAN
   #endif
   #define SENSOR_TYPE ROOM2_SENSOR
-  #define OUTPUT_TYPE OUTPUT_VENT
+  #define OUTPUT_TYPE ROOM2_OUTPUT
 #else
   #error "ROOM must be 1 or 2 (station/config.h)"
 #endif
