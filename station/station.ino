@@ -493,7 +493,7 @@ void setup() {
 
   pinMode(SENSOR_PWR_PIN, OUTPUT);   // power the sensor from a pin (see config.h)
   digitalWrite(SENSOR_PWR_PIN, HIGH);
-  if (SENSOR_GND_PIN >= 0) {         // room 2: a second pin held LOW is the sensor's ground
+  if (SENSOR_GND_PIN >= 0) {         // room 2: a second pin held LOW, a spare sensor ground (see config.h)
     pinMode(SENSOR_GND_PIN, OUTPUT);
     digitalWrite(SENSOR_GND_PIN, LOW);
   }

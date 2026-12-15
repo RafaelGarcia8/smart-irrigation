@@ -46,7 +46,7 @@ placed by position lands one pad off (for example the DHT11's power on `RST` and
 |---|---|---|---|---|
 | Sensor power (3.3 V out), Room 1 | `031` (the sketch drives it HIGH; the DHT11 draws under 3 mA) | P0.31 | 21 | `SENSOR_PWR_PIN` |
 | Sensor power, Room 2 | `029` (driven HIGH) | P0.29 | 20 | `SENSOR_PWR_PIN` |
-| Sensor ground, Room 2 | `115` (driven LOW) | P1.15 | 3 | `SENSOR_GND_PIN` |
+| Spare sensor ground, Room 2 (nothing connected as built) | `115` (driven LOW) | P1.15 | 3 | `SENSOR_GND_PIN` |
 | Ground | `GND` | — | — | — |
 | DHT11 data | `002` | P0.02 | 18 | `DHT_PIN` |
 | Output LED (the "fan") | `006` | P0.06 | 11 | `OUTPUT_PIN` |
@@ -72,12 +72,12 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
    - `−` → board **`GND`**
    - `out` / `S` (data) → board pad **`002`** (not `008`: with the DHT11 on `008` the board would
      not start up on USB)
-   **Room 2 is wired without jumpers.** Plug the module (`+`, `out`, `−` order) straight into the
-   breadboard row beside the board's pins so that `+` is in line with pad **`029`**, `out` with
-   **`002`** and `−` with **`115`**. With `#define ROOM 2` the sketch drives `029` HIGH as the
-   supply and `115` LOW as the ground. This avoids jumper wires landing one hole off, which cost
-   most of the time on Room 2. Push the module fully in: a poorly seated module also gives no
-   readings.
+   **Room 2 uses pad `029` for the sensor's `+`** instead of `031`; everything else is the same
+   (`out` → pad **`002`**, `−` → **`GND`**). With `#define ROOM 2` the sketch drives `029` HIGH.
+   (The sketch also holds pad `115` LOW so that a module could be plugged in beside the board
+   without jumpers, `+` on `029`, `out` on `002`, `−` on `115`. We tried that layout and did not
+   get it working, so it is not the documented build.) Push the module fully in: a poorly seated
+   module gives no readings.
 3. In `config.h` set `#define ROOM 1` for the Room 1 board or `#define ROOM 2` for the Room 2
    board. Upload (if the board doesn't show up, double-tap its reset to enter the bootloader). If an
    upload reports success but the old program keeps running (our Room 2 board did this),

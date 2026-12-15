@@ -68,16 +68,18 @@
 // ---------------------------------------------------------------- pins
 //                                  Arduino   nice!nano pad   nRF name   used for
 // Every node:
-// The DHT11 is powered from GPIO pins, and the two boards are wired differently:
-//   room 1: "+" by jumper to pad 031, "−" by jumper to the GND rail, data by jumper to pad 002
-//   room 2: the module is plugged straight in beside the board with no jumpers, so "+" meets
-//           pad 029, data meets pad 002 and "−" meets pad 115, which the sketch holds LOW as ground
+// The DHT11 is powered from a GPIO pin. As built, both rooms use jumper wires:
+//   room 1 (13-pin clone board):   "+" to pad 031, data to pad 002, "−" to GND
+//   room 2 (genuine nice!nano):    "+" to pad 029, data to pad 002, "−" to GND
+// Room 2's sketch also holds pad 115 LOW. That allows a DHT11 to be plugged in beside the board
+// with no jumpers ("+" on 029, data on 002, "−" on 115); this layout was tried but is not the
+// one in use, and with nothing connected to pad 115 it has no effect.
 #if ROOM == 1
 const int SENSOR_PWR_PIN = 21;   // 21        "031"           P0.31      sensor supply: driven HIGH (3.3 V) to power the DHT11's "+"
 const int SENSOR_GND_PIN = -1;   //                                      -1 = not used: "−" goes to a real GND
 #else
 const int SENSOR_PWR_PIN = 20;   // 20        "029"           P0.29      sensor supply: driven HIGH (3.3 V)
-const int SENSOR_GND_PIN = 3;    // 3         "115"           P1.15      sensor ground: driven LOW
+const int SENSOR_GND_PIN = 3;    // 3         "115"           P1.15      driven LOW: spare sensor ground (nothing connected as built)
 #endif
                                  //                                      On our clone boards the "VCC" pad gave no usable power, and
                                  //                                      a DHT11 draws under 3 mA, which a GPIO pin can supply.
