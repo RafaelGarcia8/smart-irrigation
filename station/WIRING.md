@@ -58,8 +58,10 @@ Leave pad `004` alone (battery measurement on the nice!nano) and keep `115`, `00
 ## Stage 1: DHT11
 
 1. Everything unplugged. Put the board on the breadboard across the centre gap.
-2. DHT11 module (read the labels printed on its PCB; ELEGOO's is `S`, middle pin, `−`):
-   - `+` / VCC (the middle pin on the ELEGOO module) → board **`VCC`**
+2. DHT11 module. Wire by the labels printed on its PCB, never by pin position: the order differs
+   between makes (the ELEGOO kit module is `S`, `+`, `−`; the replacement modules we bought are
+   `+`, `out`, `−`, with data in the middle):
+   - `+` / VCC → board **`VCC`**
    - `−` → board **`GND`**
    - `S` (signal) → board pad **`008`**
 3. In `config.h` set `#define ROOM 1` for the Room 1 board or `#define ROOM 2` for the Room 2
