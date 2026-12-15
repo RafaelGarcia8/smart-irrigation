@@ -4,20 +4,20 @@ ECE 413 Web Programming and the Internet of Things, Fall 2026 · Team: Rafael, E
 
 Live website: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> · Pitch video: TODO: pitch video link · Demo video: TODO: demo video link · Demo login: see the README.
 
-> **Draft status:** every section describes the code on `final/integration` (two different rooms, Dec 14). The firmware compiles for both rooms and for the gateway, but the circuits and the end-to-end behaviour have not been recorded on the hardware yet, so section 4 has no results in it: every item there is a `TODO` for evidence. Every `TODO` must be filled in or removed before submission.
+> **Draft status:** every section describes the code on `final/integration` and the hardware as decided on Dec 14 (two identical rooms: a DHT11 and two LEDs each). The gateway is flashed and connected to AWS IoT, and one node board running the Room 1 firmware connects to it and publishes telemetry, but with `null` readings, because the kit's DHT11 module was faulty and its replacements are still being bought. No sensor reading and no end-to-end behaviour has been recorded yet, so section 4 has no results in it: every item there is a `TODO` for evidence. Every `TODO` must be filled in or removed before submission.
 
 ## 1. Overview
 
 Two-Room Smart Ventilation keeps two rooms comfortable without anyone watching a thermostat.
-Each room has its own node that measures the room every 5 seconds and ventilates it by itself, and the two rooms are built differently to show that one system can handle different hardware.
-Room 1 measures temperature and humidity with a DHT11 and runs a DC motor fan when the room gets too warm or too humid.
-Room 2 measures temperature with a thermistor and opens a servo-driven vent flap when the room gets too warm.
-The owner logs in to a website to see each room's latest readings, mode and fan or vent state, switch a room between automatic and manual control, turn the fan on or off or open and close the vent, change each room's thresholds, and ask an AI assistant questions about the rooms.
+Each room has its own node that measures the room every 5 seconds and ventilates it by itself.
+Both nodes are built the same way: a DHT11 measures temperature and humidity, and the node switches its fan on when the room gets too warm or too humid. In our prototype the fan is represented by an LED (lit means the fan would be running), and a second LED shows when the node is in manual mode.
+Each room has its own ID, thresholds and mode, so the two rooms are measured and controlled independently.
+The owner logs in to a website to see each room's latest readings, mode and fan state, switch a room between automatic and manual control, turn the fan on or off, change each room's thresholds, and ask an AI assistant questions about the rooms.
 
 ```
-Room 1 node PLANT-01: DHT11 + motor fan  ─┐
-                                          ├─ BLE ─ ESP32 gateway ─ MQTT/TLS ─ AWS IoT Core
-Room 2 node PLANT-02: thermistor + vent  ─┘
+Room 1 node PLANT-01: DHT11 + fan LED  ─┐
+                                        ├─ BLE ─ ESP32 gateway ─ MQTT/TLS ─ AWS IoT Core
+Room 2 node PLANT-02: DHT11 + fan LED  ─┘
 
 Readings:  node ─BLE notify─▶ gateway ─irrigation/<id>/telemetry─▶ IoT Core ─rule─▶ DynamoDB (Readings)
                                                  browser ◀─ JSON ─ Express app on Lambda ◀─ query ─┘
@@ -36,81 +36,67 @@ TODO: replace or supplement this with an architecture diagram image (`docs/img/a
 
 ### 2.1 Room nodes
 
-Both nodes run the same sketch, `station/station.ino`, configured by `station/config.h`. One line, `#define ROOM 1` or `#define ROOM 2`, is the only difference between the two boards. From it `config.h` derives the device ID, the sensor type and the output type, and the sketch compiles only the code that room needs (`#if SENSOR_TYPE == …`, `#if OUTPUT_TYPE == …`). The ID is the node's BLE name and the `id` field in every reading, so each message identifies its node.
+Both nodes run the same sketch, `station/station.ino`, configured by `station/config.h`, and both are the same circuit. One line, `#define ROOM 1` or `#define ROOM 2`, is the only difference between the two boards: it sets the device ID. The ID is the node's BLE name and the `id` field in every reading, so each message identifies its node.
 
-| | Room 1 (`PLANT-01`, `ROOM 1`) | Room 2 (`PLANT-02`, `ROOM 2`) |
-|---|---|---|
-| Board | nRF52840 Pro Micro (nice!nano v2 compatible), built as Adafruit Feather nRF52840 Express (Adafruit nRF52 core 1.7.0) | same |
-| Sensor | DHT11 module: temperature (°C, whole degrees) and relative humidity (%) | 10 kΩ NTC thermistor in a voltage divider: temperature only (°C, one decimal) |
-| Controlled output | 3–6 V DC motor with a fan blade, switched by a PN2222 transistor | SG90 servo moving a vent flap |
-| Status LED | lit while the node is in manual mode | same |
-| Reports | `"out":"fan"`, `temp`, `hum`, `tempMax`, `humMax` | `"out":"vent"`, `temp`, `tempMax` (no humidity fields) |
+| | Room 1 (`PLANT-01`, `ROOM 1`) and Room 2 (`PLANT-02`, `ROOM 2`) |
+|---|---|
+| Board | nRF52840 Pro Micro (nice!nano v2 compatible), built as Adafruit Feather nRF52840 Express (Adafruit nRF52 core 1.7.0) |
+| Sensor | DHT11 module: temperature (°C, whole degrees) and relative humidity (%) |
+| Controlled output | An LED on pad `006` that stands in for the room's fan: lit means the fan would be running |
+| Status LED | An LED on pad `011`, lit while the node is in manual mode |
+| Reports | `"out":"fan"`, `temp`, `hum`, `mode`, `fan`, `tempMax`, `humMax` |
 
-**Control logic.** `loop()` never blocks (no `delay()`); timers are `millis()` comparisons. Each pass calls `serviceCommand()`, `serviceServo()`, `sampleIfDue()` and `reportIfChanged()`.
+The assignment asks for "at least two LEDs or actuators" per node, and each node has two LEDs: the fan LED, which is the controlled output, and the status LED. Why the hardware is this simple is in section 6, item 13.
 
-- *Reading* (`sampleIfDue()` every `SAMPLE_MS` = 5 s → `readSensor()`): each room has its own `readSensor()`. Both sensors are powered from the board's switched 3.3 V `VCC` pad, which `setup()` turns on through `VCC_EN_PIN` (pin 25). After a failed read `readingOk` is false and `temp` (and `hum` in Room 1) is reported as `null`; an old value is never repeated.
-- *Room 1 sensor:* `readSensor()` reads the DHT11 with the Adafruit DHT library. A reading counts only if it is real: the nRF52 core compiles with `-ffast-math`, so `isnan()` is always false and `isBadFloat()` checks the bit pattern instead; the all-zero result of a failed read and values outside the sensor's range are rejected too.
-- *Room 2 sensor:* `readSensor()` reads the thermistor divider on `THERM_PIN` and converts the voltage to °C (see "Thermistor conversion" below). A voltage near 0 V or near 3.3 V means a wiring fault (shorted or unplugged) and counts as no reading, with the cause printed on the Serial Monitor.
-- *Automatic mode* (`autoControl()`): in Room 1 the fan turns **on** when `temp ≥ tempMax` **or** `hum ≥ humMax`, and turns **off** only when `temp ≤ tempMax − TEMP_HYST` (1 °C) **and** `hum ≤ humMax − HUM_HYST` (5 %). In Room 2 the vent **opens** when `temp ≥ tempMax` and **closes** when `temp ≤ tempMax − TEMP_HYST`. Between those levels the output keeps its state. This hysteresis stops the output from switching on every reading when a value hovers at the threshold. Without a good reading the output goes off (fail safe: never act on missing data). Defaults: `tempMax` 26 °C, `humMax` 60 %.
-- *Outputs:* `setOutput()` remembers the state and calls `driveOutput()` only when the state really changes, so the servo is not sent the same angle every 5 s. In Room 1 `driveOutput()` writes `OUTPUT_PIN` HIGH or LOW; in Room 2 it starts a servo move (see "Servo control" below). `setMode()` changes the mode and lights the status LED (`STATUS_LED_PIN`) in manual. Every change triggers an immediate report.
+**Control logic.** `loop()` never blocks (no `delay()`); timers are `millis()` comparisons. Each pass calls `serviceCommand()`, `serviceServo()` (empty in this build, see "Optional sensor and output code" below), `sampleIfDue()` and `reportIfChanged()`.
+
+- *Reading* (`sampleIfDue()` every `SAMPLE_MS` = 5 s → `readSensor()`): the DHT11 is powered from the board's switched 3.3 V `VCC` pad, which `setup()` turns on through `VCC_EN_PIN` (pin 25), and is read with the Adafruit DHT library on `DHT_PIN` (pin 12, pad `008`). A reading counts only if it is real: the nRF52 core compiles with `-ffast-math`, so `isnan()` is always false and `isBadFloat()` checks the bit pattern instead; the all-zero result of a failed read and values outside the sensor's range are rejected too. After a failed read `readingOk` is false and `temp` and `hum` are reported as `null`; an old value is never repeated.
+- *Automatic mode* (`autoControl()`), the same rule in both rooms: the fan turns **on** when `temp ≥ tempMax` **or** `hum ≥ humMax`, and turns **off** only when `temp ≤ tempMax − TEMP_HYST` (1 °C) **and** `hum ≤ humMax − HUM_HYST` (5 %). Between those levels the output keeps its state. This hysteresis stops the output from switching on every reading when a value hovers at the threshold. Without a good reading the output goes off (fail safe: never act on missing data). Defaults: `tempMax` 26 °C, `humMax` 60 %. Each room has its own thresholds, so the two rooms can behave differently with identical hardware.
+- *Outputs:* `setOutput()` remembers the state and calls `driveOutput()` only when the state really changes; `driveOutput()` writes `OUTPUT_PIN` (pin 11, pad `006`) HIGH or LOW, which lights or darkens the fan LED. `setMode()` changes the mode and lights the status LED (`STATUS_LED_PIN`, pin 23, pad `011`) in manual. Every change triggers an immediate report.
 - *Manual mode:* the output stays as the last command set it (no timer). A `fan` command switches the node to manual by itself; `{"cmd":"mode","mode":"manual"}` keeps the output's current state.
 - *Back to auto:* `{"cmd":"mode","mode":"auto"}` returns control to the sensor, and `setMode()` re-applies the rule at once instead of waiting for the next reading.
-- *Commands:* the Bluefruit write callback `onCommand()` runs in the BLE task, so it only copies the JSON into a buffer and raises a flag; `serviceCommand()` in `loop()` passes it to `handleCommand()`, which parses it and acts only if every field is valid (a command with a missing or out-of-range field is ignored as a whole and the reason printed on the Serial Monitor). This is the same hand-off pattern as the gateway's BLE → MQTT queue. The commands are the same for both rooms: `{"cmd":"fan","on":true}` starts the fan in Room 1 and opens the vent in Room 2.
-- *Settings* (`applySettings()`): `{"cmd":"settings","tempMax":…,"humMax":…}`, either or both, `tempMax` 0–50 °C and `humMax` 0–100 %. Room 2 has no humidity sensor, so it skips `humMax` (it is not stored or reported) and still applies `tempMax`. The thresholds are kept in RAM only: after a power cycle the node starts again with the defaults from `config.h`, while the website still shows the values saved in MongoDB until they are sent again.
+- *Commands:* the Bluefruit write callback `onCommand()` runs in the BLE task, so it only copies the JSON into a buffer and raises a flag; `serviceCommand()` in `loop()` passes it to `handleCommand()`, which parses it and acts only if every field is valid (a command with a missing or out-of-range field is ignored as a whole and the reason printed on the Serial Monitor). This is the same hand-off pattern as the gateway's BLE → MQTT queue. The commands are the same for both rooms.
+- *Settings* (`applySettings()`): `{"cmd":"settings","tempMax":…,"humMax":…}`, either or both, `tempMax` 0–50 °C and `humMax` 0–100 %; if any given field is invalid, nothing changes. The thresholds are kept in RAM only: after a power cycle the node starts again with the defaults from `config.h`, while the website still shows the values saved in MongoDB until they are sent again.
 - *Reporting* (`sendTelemetry()`): a full reading every 5 s, and `reportIfChanged()` sends one right after any change (output, mode, thresholds), at most every `MIN_GAP_MS` (150 ms), so the website can confirm a command from the state the node itself reports. `onConnect()` sends a reading as soon as the gateway connects.
 
-Telemetry format (`docs/interfaces.md`), Room 1 then Room 2:
+Telemetry format (`docs/interfaces.md`), Room 1 then Room 2 (the numbers only show the format; they are not recorded readings):
 
 ```json
 {"id":"PLANT-01","temp":23,"hum":41,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
-{"id":"PLANT-02","temp":22.8,"mode":"auto","fan":0,"out":"vent","tempMax":26}
+{"id":"PLANT-02","temp":24,"hum":38,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
 ```
 
-The output is always called `fan` in the JSON: 1 means the fan is running (Room 1) or the vent is open (Room 2), and `out` says which of the two it is. Room 2 sends no `hum` and no `humMax` key at all, which is how the website knows that room has no humidity sensor.
+`fan` is 1 while the output is on, and `out` names the kind of output (`"fan"` in both rooms).
 
 Commands: `{"cmd":"mode","mode":"auto"}`, `{"cmd":"mode","mode":"manual"}`, `{"cmd":"fan","on":true}`, `{"cmd":"fan","on":false}`, `{"cmd":"settings","tempMax":26,"humMax":60}`.
 
-**Thermistor conversion (Room 2).** The thermistor is the lower half of a voltage divider: `VCC` (3.3 V) → 10 kΩ fixed resistor → `THERM_PIN` → thermistor → `GND`. When the room gets warmer the thermistor's resistance drops, so the pin voltage drops. `readSensor()` does the conversion in five steps:
+**Optional sensor and output code (not part of the built system).** The sketch also contains two code paths that the built nodes do not use, selected for Room 2 by `ROOM2_SENSOR` and `ROOM2_OUTPUT` in `config.h` (both default to the DHT11 and the fan output):
 
-1. It averages `THERM_SAMPLES` (8) readings of the 12-bit ADC. With the core's default internal reference a count of 4095 is 3.6 V, so `volts = average × 3.6 / 4095`.
-2. `fraction = volts / THERM_SUPPLY_V` (3.3 V), which for a divider equals `Rntc / (Rfixed + Rntc)`.
-3. A fraction below `THERM_MIN_FRACTION` (0.03) or above `THERM_MAX_FRACTION` (0.97) is treated as a shorted or unplugged thermistor, not as a temperature.
-4. `Rntc = Rfixed × fraction / (1 − fraction)`.
-5. The Beta equation gives the temperature in kelvin: `1/T = 1/T0 + ln(Rntc / R0) / B`, with `T0` = 298.15 K (25 °C), `R0` = `THERM_R_NOMINAL` (10 kΩ) and `B` = `THERM_BETA` (3950). The sketch subtracts 273.15, adds `THERM_OFFSET_C` (0 by default, for matching a reference thermometer), and rejects a result outside −20 to 80 °C.
+- `SENSOR_NTC`: a 10 kΩ NTC thermistor in a voltage divider on `THERM_PIN` (pad `002`), converted to °C with the Beta equation. Such a node reports temperature only: its readings have no `hum` and no `humMax`, its rule uses temperature alone, and it skips `humMax` in a settings command.
+- `OUTPUT_VENT`: an SG90 servo on pad `006` as a vent flap, driven by the core's `HardwarePWM` class (`HwPWM0`) with no Servo library; `serviceServo()` stops the pulses after each move. Such a node reports `"out":"vent"`.
 
-As a check of the formula: at 25 °C the thermistor is 10 kΩ, the fraction is 0.5, the pin is at 1.65 V, and the equation returns 25 °C. TODO: compare the reading with a reference thermometer on the built board and record the offset used, if any.
-
-**Servo control (Room 2).** A hobby servo is positioned by a pulse repeated every 20 ms whose length sets the angle. `driveOutput()` generates it with one of the nRF52840's hardware PWM units through the core's `HardwarePWM` class (`HwPWM0`): the clock divider of 128 gives 8 µs per tick, and a period of 2500 ticks gives 20 ms (50 Hz). The pulse length is mapped linearly from the angle between `SERVO_MIN_US` (544 µs at 0°) and `SERVO_MAX_US` (2400 µs at 180°), so the closed angle `VENT_CLOSED_ANGLE` (0°) is a 544 µs pulse and the open angle `VENT_OPEN_ANGLE` (90°) is a 1472 µs pulse. Because the chip's PWM hardware makes the timing, BLE activity cannot disturb it. The move does not block `loop()`: `driveOutput()` starts the pulses and returns, and `serviceServo()` switches the signal off `SERVO_MOVE_MS` (700 ms) later, so the servo does not buzz or draw current while holding a light flap. No Servo library is used (section 6, item 10).
+The website needs no change for either, because the dashboard and the assistant follow what each node reports (sections 2.7 and 2.9). Both paths compile; neither was built or tested on hardware, and they are not demonstrated. Pad `006` can also switch a real motor through a transistor without a firmware change (`station/WIRING.md`, last section).
 
 ### 2.2 Circuits
 
-Both nodes use the same pads. Arduino pin numbers are for the board set to Feather nRF52840 Express; the names are the constants in `station/config.h`.
+Both nodes are the same circuit. Arduino pin numbers are for the board set to Feather nRF52840 Express; the names are the constants in `station/config.h`.
 
-| Signal | Pad on the board | Arduino pin | Name in `config.h` | Room |
-|---|---|---|---|---|
-| Sensor power (3.3 V) | `VCC`, switched on through P0.13 | 25 | `VCC_EN_PIN` | both |
-| DHT11 data | `008` | 12 | `DHT_PIN` | 1 |
-| Thermistor divider midpoint | `002` (analog input A4) | 18 | `THERM_PIN` | 2 |
-| Output signal | `006` | 11 | `OUTPUT_PIN` | both |
-| Status LED | `011` | 23 | `STATUS_LED_PIN` | both |
-
-**Room 1 (DHT11 + motor fan).**
+| Signal | Pad on the board | Arduino pin | Name in `config.h` |
+|---|---|---|---|
+| Sensor power (3.3 V) | `VCC`, switched on through P0.13 | 25 | `VCC_EN_PIN` |
+| DHT11 data | `008` | 12 | `DHT_PIN` |
+| Output LED (the "fan") | `006` | 11 | `OUTPUT_PIN` |
+| Status LED | `011` | 23 | `STATUS_LED_PIN` |
 
 - DHT11 module: `+` to `VCC`, `−` to `GND`, `S` to pad `008`.
-- Status LED: pad `011` → LED → 220 Ω → `GND`.
-- Fan driver: pad `006` → 1 kΩ → PN2222 base; 10 kΩ from the base to ground, which keeps the motor off while the board boots and the pin is not yet driven; emitter to ground; collector to one motor wire; the other motor wire to the 5 V rail.
-- Flyback diode: a 1N4007 across the motor with its striped end on the 5 V rail, which absorbs the voltage spike when the motor is switched off.
-- The pin only supplies the transistor's base current (about 2.6 mA through the 1 kΩ resistor); the motor's current comes from the 5 V rail through the transistor.
+- Fan LED: pad `006` → LED → 220–330 Ω → `GND`.
+- Status LED: pad `011` → LED → 220–330 Ω → `GND`.
 
-**Room 2 (thermistor + servo vent).**
+**Power.** Each node runs from its board's USB power, and everything on it is at 3.3 V: the pads are not 5 V tolerant, the DHT11 is fed from the `VCC` pad, and each LED has its own series resistor. There is no motor, transistor, servo or separate supply.
 
-- Thermistor divider: `VCC` → 10 kΩ → pad `002`, and pad `002` → thermistor → `GND`.
-- Status LED: pad `011` → LED → 220 Ω → `GND`.
-- SG90 servo: brown to ground, red to the 5 V rail, orange (signal) to pad `006`. The signal is 3.3 V logic.
+**Finding the pads.** Our Pro Micro boards are clones with 13 pins per side (an extra `B+`/`B−` pin at the USB end), so every pad is one position further from the USB connector than on a 12-pin nice!nano. Wires are placed by the label printed next to each pad, never by counting (section 6, item 12).
 
-**Power, both rooms.** The motor and the servo are powered from the ELEGOO kit's Power Supply Module set to 5 V, never from the board, whose 3.3 V regulator is too small for them. The module's ground is joined to a board `GND` pad, and that shared ground and the one signal wire are the only connections between the two supplies. Nothing on the 5 V rail touches a board pad, because the pads are not 5 V tolerant, and the sensors run on 3.3 V only.
-
-The step-by-step build guide with a test after each stage is `station/WIRING.md`. The circuits above are as designed. TODO: photos of both built circuits and a circuit diagram image in `docs/img/`, and confirm that the built circuits match this section.
+The step-by-step build guide with a test after each stage is `station/WIRING.md`. TODO: photos of both built nodes and a circuit diagram image in `docs/img/`, and confirm that the built circuits match this section.
 
 ### 2.3 Gateway and BLE
 
@@ -127,7 +113,7 @@ The gateway is an ESP32 (board "ESP32 Dev Module", partition scheme Huge APP) ru
 All AWS resources are in one account in us-east-2, created by `aws/evan-aws.sh` (safe to re-run).
 
 - **AWS IoT Core:** Thing `irrigation-gateway` with an X.509 certificate and the policy `irrigation-gateway-policy`, whose client ARN must match the gateway's MQTT client ID. The gateway connects with MQTT over TLS on port 8883 using the Amazon root CA, its certificate and its private key (which never leaves the team laptop).
-- **IoT rule** `irrigation_telemetry`: `SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'` writes every message to DynamoDB. Because it selects `*`, the ventilation fields (`temp`, `hum`, `fan`, `out`, `tempMax`, `humMax`) needed no AWS change, and Room 2's readings are simply stored without the humidity fields. Rule errors go to the CloudWatch log group `/irrigation/iot-errors`.
+- **IoT rule** `irrigation_telemetry`: `SELECT *, topic(2) AS deviceId, timestamp() AS ts FROM 'irrigation/+/telemetry'` writes every message to DynamoDB. Because it selects `*`, the ventilation fields (`temp`, `hum`, `fan`, `out`, `tempMax`, `humMax`) needed no AWS change. Rule errors go to the CloudWatch log group `/irrigation/iot-errors`.
 - **DynamoDB** table `Readings`: partition key `deviceId` (taken from the topic, so every record identifies its node), sort key `ts` (ms). The newest reading of a room is one `Query` with `ScanIndexForward: false`.
 - **Lambda + API Gateway:** the Express app runs in Lambda `irrigation-app` through `serverless-http`, behind the HTTP API `irrigation-api` (HTTPS). Its role allows `dynamodb:Query`/`GetItem` on `Readings`, `iot:Publish` on `irrigation/*/command` and `iot:DescribeEndpoint`, nothing more.
 - **Deployment:** `.github/workflows/deploy.yml` deploys `cloud/` on every push to `main` that changes it, signing in through GitHub OIDC as a role that can only update that function's code; no AWS keys are stored in GitHub. After the upload it checks that the home page answers 200 and `/api/devices` answers 401.
@@ -143,12 +129,12 @@ The Express 5 app (`cloud/app.js`) serves the static pages and a JSON API under 
 | GET | `/api/devices` | yes | The user's rooms with their newest readings |
 | POST | `/api/devices` | yes | Register a room node |
 | GET | `/api/devices/:id/readings` | yes | A room's recent readings |
-| POST | `/api/devices/:id/command` | yes | Mode or fan command to one room (in Room 2 the fan command opens or closes the vent) |
-| PUT | `/api/devices/:id/settings` | yes | Save and send `tempMax` and, for a room with a humidity sensor, `humMax` |
+| POST | `/api/devices/:id/command` | yes | Mode or fan command to one room |
+| PUT | `/api/devices/:id/settings` | yes | Save and send `tempMax` and/or `humMax` |
 | POST | `/api/assistant` | yes | AI assistant (read-only) |
 
-- **Command endpoint** (`POST /api/devices/:id/command`, `cloud/routes/devices.js`): checks the device ID format and that the room belongs to the logged-in user (404 `Station not found` otherwise), then validates the body strictly. It accepts exactly `{"cmd":"mode","mode":"auto"|"manual"}` or `{"cmd":"fan","on":true|false}`; anything else gets a 400 with a specific message, for example `cmd must be "mode" or "fan"`, `on must be true or false`, `A fan command has only cmd and on`, `There is no pump: …` for the old pump command, or `Change settings with PUT /api/devices/:id/settings`. The node switches itself to manual on a fan command; the API sends only the fan command. There is no separate vent command: the API does not check which output a node has, and the same fan command opens or closes Room 2's vent. The API rebuilds the command from the checked fields, so nothing else is forwarded, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers **202 Accepted** with `{deviceId, command, topic, sentAt}`, because the node hasn't confirmed yet, or **502** when the AWS IoT publish fails.
-- **Settings endpoint** (`PUT /api/devices/:id/settings`): accepts at least one of `tempMax` (0–50 °C) and `humMax` (0–100 %), as JSON numbers (decimals allowed) and nothing else (400 otherwise, for example `Send at least one of tempMax, humMax`, `Unknown setting: soilMin. Allowed: tempMax, humMax`, `tempMax must be a number from 0 to 50 (°C)`, `humMax must be a number from 0 to 100 (%)`), saves them on the room's MongoDB document first, then publishes `{"cmd":"settings", …}` with only the given fields. For Room 2 the dashboard sends `tempMax` alone, so that node is never sent a humidity threshold by the website. It answers 200 with `published: true`, or 200 with `published: false` and a `warning` when the thresholds were saved but AWS IoT refused the publish, so the dashboard can tell the user to save again once the room is online.
+- **Command endpoint** (`POST /api/devices/:id/command`, `cloud/routes/devices.js`): checks the device ID format and that the room belongs to the logged-in user (404 `Station not found` otherwise), then validates the body strictly. It accepts exactly `{"cmd":"mode","mode":"auto"|"manual"}` or `{"cmd":"fan","on":true|false}`; anything else gets a 400 with a specific message, for example `cmd must be "mode" or "fan"`, `on must be true or false`, `A fan command has only cmd and on`, `There is no pump: …` for the old pump command, or `Change settings with PUT /api/devices/:id/settings`. The node switches itself to manual on a fan command; the API sends only the fan command. The API does not check which output a node has. The API rebuilds the command from the checked fields, so nothing else is forwarded, and `cloud/lib/iot.js` publishes it with `@aws-sdk/client-iot-data-plane` to `irrigation/<id>/command` using `IOT_ENDPOINT`. It answers **202 Accepted** with `{deviceId, command, topic, sentAt}`, because the node hasn't confirmed yet, or **502** when the AWS IoT publish fails.
+- **Settings endpoint** (`PUT /api/devices/:id/settings`): accepts at least one of `tempMax` (0–50 °C) and `humMax` (0–100 %), as JSON numbers (decimals allowed) and nothing else (400 otherwise, for example `Send at least one of tempMax, humMax`, `Unknown setting: soilMin. Allowed: tempMax, humMax`, `tempMax must be a number from 0 to 50 (°C)`, `humMax must be a number from 0 to 100 (%)`), saves them on the room's MongoDB document first, then publishes `{"cmd":"settings", …}` with only the given fields. It answers 200 with `published: true`, or 200 with `published: false` and a `warning` when the thresholds were saved but AWS IoT refused the publish, so the dashboard can tell the user to save again once the room is online.
 
 ### 2.6 Accounts and authentication
 
@@ -161,15 +147,15 @@ The Express 5 app (`cloud/app.js`) serves the static pages and a JSON API under 
 
 Pages in `cloud/public/`, all with the same navigation bar and mobile-first responsive styles (`css/style.css`, `pages.css`, `assistant.css`):
 
-- **Home:** the application, the sensors and outputs in each room, what is controlled automatically, how the nodes, gateway, AWS and website connect, and each team member's contributions.
+- **Home:** the application, the sensor and outputs of the room nodes, what is controlled automatically, how the nodes, gateway, AWS and website connect, and each team member's contributions.
 - **References:** APIs, libraries and external code with links, and how AI tools were used.
 - **Register / Log in:** client-side validation (username 3+ letters, digits or `_`; password 8+ characters; matching confirmation) before calling the API.
-- **Dashboard** (`dashboard.html`, `js/dashboard.js`): one card per room with temperature, humidity (only for a room that reports it), mode, fan or vent state, thresholds and last update time ("Offline?" when the newest reading is more than 30 s old); an auto/manual switch, output buttons, a back-to-auto button, and a threshold form with the same limits as the API. The page follows what each node reports rather than its ID: when a reading says `"out":"vent"` the card is labelled Vent with "Open vent" and "Close vent" buttons, otherwise Fan with "Fan on" and "Fan off", and when a reading has no `hum` or `humMax` the humidity value and the humidity threshold field are hidden. The live part of each card is rebuilt on every poll, while the controls are built once so polling never wipes what the user is typing. Clear messages when data can't be loaded, when a command can't be sent (for example a 502), when thresholds were saved but not delivered, and when a room doesn't confirm a command.
+- **Dashboard** (`dashboard.html`, `js/dashboard.js`): one card per room with temperature, humidity, mode, fan state, thresholds and last update time ("Offline?" when the newest reading is more than 30 s old); an auto/manual switch, output buttons, a back-to-auto button, and a threshold form with the same limits as the API. Both rooms report `"out":"fan"` and humidity, so both cards are labelled Fan, with "Fan on" and "Fan off" buttons and both thresholds. The page takes this from each reading rather than from the node ID (`outputOf()`, `hasHumidity()`): a node built with the optional vent output or without a humidity sensor would get vent wording and no humidity fields, with no change to the page. The live part of each card is rebuilt on every poll, while the controls are built once so polling never wipes what the user is typing. Clear messages when data can't be loaded, when a command can't be sent (for example a 502), when thresholds were saved but not delivered, and when a room doesn't confirm a command.
 - **Assistant:** a chat box for questions about the user's rooms (section 2.9).
 
 ### 2.8 How data reaches the dashboard, and how a command reaches the right node
 
-**Data:** node reads its sensor (DHT11 in Room 1, thermistor in Room 2) → JSON BLE notification → gateway queue → MQTT publish to `irrigation/<id>/telemetry` over TLS → IoT rule adds `deviceId` and `ts` → DynamoDB `Readings` → dashboard polls `GET /api/devices` every 5 s → API reads the user's rooms from MongoDB and each one's newest item from DynamoDB → card updates.
+**Data:** node reads its DHT11 → JSON BLE notification → gateway queue → MQTT publish to `irrigation/<id>/telemetry` over TLS → IoT rule adds `deviceId` and `ts` → DynamoDB `Readings` → dashboard polls `GET /api/devices` every 5 s → API reads the user's rooms from MongoDB and each one's newest item from DynamoDB → card updates.
 
 **Command (example: turn Room 1's fan off):**
 
@@ -177,13 +163,13 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 2. The auth middleware identifies the user; the route checks that PLANT-01 is theirs and that the command is valid.
 3. The API publishes to `irrigation/PLANT-01/command` and answers 202 with `sentAt`.
 4. The gateway, subscribed to `irrigation/+/command`, reads `PLANT-01` from the topic and writes the payload to PLANT-01's command characteristic only. Room 2's node never receives it.
-5. Room 1's node switches to manual, turns its fan off, and immediately sends a reading with `"mode":"manual","fan":0`. The same request for `PLANT-02` would close Room 2's vent and leave Room 1 alone.
+5. Room 1's node switches to manual, turns its fan off, and immediately sends a reading with `"mode":"manual","fan":0`. The same request for `PLANT-02` would turn Room 2's fan off and leave Room 1 alone.
 6. The dashboard shows the command as sent and waiting for the room, disables that card's buttons, and changes nothing in the displayed state. It polls every 2 s until a reading with a `ts` later than `sentAt` shows the expected mode and output state; only then does it report the command as done. If no such reading arrives within 20 s, it says the room didn't confirm, instead of showing an assumed state.
 
 ### 2.9 AI device assistant (extra credit)
 
 - **LLM:** Claude, model `claude-opus-5-5` with low effort, through the Anthropic API (`@anthropic-ai/sdk`), called only from the server (`cloud/routes/assistant.js`) with `ANTHROPIC_API_KEY`. The page (`assistant.html`, `js/assistant.js`) only sends the question.
-- **How data is supplied:** for every question, `POST /api/assistant` (logged-in users only) first loads the user's rooms (device ID, name, thresholds) from MongoDB and each room's **last 20 readings** from DynamoDB, converted to ISO times. `roomContext()` and `describeReading()` rewrite them so that each room is described by what its node reports: `output` is `fan` or `vent`, each reading's `state` is running/stopped for a fan or open/closed for a vent, and `sensors` lists humidity only if the readings contain it. For Room 2 no humidity value and no humidity threshold is sent at all. This context, with the current server time, goes to Claude as one JSON block inside `<station_data>` tags in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that JSON, to name the room and quote its actual numbers and times, to call each output what the data calls it, to say plainly when the data doesn't support an answer (including that a room without a humidity sensor has no humidity data), to report a room with a `readingsError` as unavailable, and to point the user to the dashboard for any change. Twenty readings cover about the last 100 seconds, so a question about last month's temperature is one the data can't answer, and the assistant says so.
+- **How data is supplied:** for every question, `POST /api/assistant` (logged-in users only) first loads the user's rooms (device ID, name, thresholds) from MongoDB and each room's **last 20 readings** from DynamoDB, converted to ISO times. `roomContext()` and `describeReading()` rewrite them so that each room is described by what its node reports: its `output` (`fan` for both built rooms), each reading's `state` (running or stopped) and its `sensors` (temperature and humidity). The same code would describe an optional vent node as open or closed and leave humidity out for a node that reports none. This context, with the current server time, goes to Claude as one JSON block inside `<station_data>` tags in the user message, followed by the question. A fixed system prompt tells Claude to answer only from that JSON, to name the room and quote its actual numbers and times, to call each output what the data calls it, to say plainly when the data doesn't support an answer, to report a room with a `readingsError` as unavailable, and to point the user to the dashboard for any change. Twenty readings cover about the last 100 seconds, so a question about last month's temperature is one the data can't answer, and the assistant says so.
 - **Read-only:** Claude is given no tools, so it can only return text, and the route only reads MongoDB and DynamoDB; every change to a room still goes through the authenticated command and settings endpoints.
 - **Refusals and errors:** the request enables the API's server-side refusal fallback (`fallbacks: "default"`), and if the final answer is still a refusal the user gets a polite "can't answer that" message. A question that is empty or over 500 characters gets 400; no token gets 401; Claude API failures (rate limit, overload, timeout, connection, rejected request) get 502 with a readable message; a missing or rejected API key gets 503. The SDK timeout (25 s) stays under API Gateway's 30 s limit.
 
@@ -191,9 +177,9 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 
 | File | Description |
 |---|---|
-| `station/station.ino` | Node firmware, one sketch for both rooms: DHT11 reading with failed-read rejection (Room 1), thermistor reading, fault detection and Beta-equation conversion (Room 2), automatic control with hysteresis, motor fan output (Room 1), servo vent output through hardware PWM (Room 2), manual mode, back to auto, BLE service, command parsing, telemetry every 5 s and after every change |
-| `station/config.h` | Per-node settings: `#define ROOM` (selects `DEVICE_ID`, sensor type and output type), BLE UUIDs, pins, thermistor constants, vent angles and servo pulse lengths, sample interval, default thresholds and hysteresis |
-| `station/WIRING.md` | Step-by-step build guide for both circuits: parts, safety rules, wiring in stages with a test after each, and a command test table |
+| `station/station.ino` | Node firmware, one sketch for both rooms: DHT11 reading with failed-read rejection, automatic control with hysteresis, on/off output pin (the fan LED), status LED, manual mode, back to auto, BLE service, command parsing, telemetry every 5 s and after every change. Also holds the optional thermistor and servo vent code, unused in the built system |
+| `station/config.h` | Per-node settings: `#define ROOM` (selects `DEVICE_ID`), `ROOM2_SENSOR` and `ROOM2_OUTPUT` (DHT11 and fan by default), BLE UUIDs, pins, sample interval, default thresholds and hysteresis, and the constants for the optional thermistor and servo |
+| `station/WIRING.md` | Step-by-step build guide for the node circuit, built twice: parts, safety rules, wiring in stages (DHT11, fan LED, status LED) with a test after each, how to recognise a faulty DHT11, a command test table, and notes on the optional hardware |
 | `gateway/gateway.ino` | Gateway firmware: BLE scan and connections to two nodes, queue from BLE to MQTT, telemetry publishing, command routing by device ID, Wi-Fi/MQTT reconnects, status line |
 | `gateway/config.h` | Gateway constants: BLE UUIDs, Thing name, `MAX_STATIONS`, retry and scan intervals, `FAKE_READINGS` test switch |
 | `gateway/secrets.example.h` | Template for the git-ignored `secrets.h` (Wi-Fi, AWS endpoint, certificates) |
@@ -208,14 +194,14 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | `cloud/lib/iot.js` | Publishes one command to `irrigation/<id>/command` through AWS IoT (`IOT_ENDPOINT`); comments explain the routing to one node |
 | `cloud/routes/users.js` | Register and log in |
 | `cloud/routes/devices.js` | List and register rooms, readings, command and settings endpoints |
-| `cloud/routes/assistant.js` | AI assistant endpoint: gathers the user's room data, describes each room by its reported output (fan or vent) and sensors, asks Claude, returns the answer (read-only) |
+| `cloud/routes/assistant.js` | AI assistant endpoint: gathers the user's room data, describes each room by its reported output and sensors, asks Claude, returns the answer (read-only) |
 | `cloud/public/index.html` | Home page: application, sensors and outputs, automatic control, architecture, team contributions |
 | `cloud/public/references.html` | References: APIs, libraries, external code, how AI tools were used |
 | `cloud/public/register.html`, `login.html` | Register and log in forms |
 | `cloud/public/dashboard.html` | Dashboard page (cards are built by `js/dashboard.js`) |
 | `cloud/public/assistant.html` | AI assistant chat page |
 | `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
-| `cloud/public/js/dashboard.js` | Room cards, polling, controls worded as Fan or Vent from the reported `out`, humidity shown only for a room that reports it, command confirmation from reported state, threshold form |
+| `cloud/public/js/dashboard.js` | Room cards, polling, controls worded from the reported `out` (Fan in both built rooms), humidity shown for a room that reports it, command confirmation from reported state, threshold form |
 | `cloud/public/js/login.js`, `register.js` | Log in and register scripts (client-side validation) |
 | `cloud/public/js/assistant.js` | Assistant chat: sends the question, shows answers with `textContent` |
 | `cloud/public/css/style.css` | Mobile-first responsive base styles |
@@ -230,7 +216,7 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | `aws/apply-evan-output.sh`, `aws/fill-secrets.js` | Apply the AWS output: save the certificate, fill `gateway/secrets.h`, set `IOT_ENDPOINT` |
 | `aws/evan-github-deploy.sh` | Creates the GitHub OIDC deploy role |
 | `.github/workflows/deploy.yml` | Auto-deploy of `cloud/` to Lambda with a health check |
-| `docs/interfaces.md` | BLE UUIDs, JSON formats for each room, commands, MQTT topics |
+| `docs/interfaces.md` | BLE UUIDs, telemetry and command JSON formats, MQTT topics |
 | `docs/api.md` | API documentation |
 | `docs/log.md` | Build log: problems and fixes |
 | `docs/demo-video.md`, `docs/pitch-video.md` | Video scripts |
@@ -240,27 +226,26 @@ The table matches the merged tree (`final/integration`).
 
 ## 4. Results
 
-Nothing in this section has been recorded yet. On Dec 14 the final firmware was compiled with `arduino-cli` (both rooms and the gateway build without errors), but a successful build is not a result on hardware. Each item below needs a screenshot, a photo or a short recording, saved in `docs/img/` and embedded here with a one-sentence caption. TODO: capture all of them.
+Nothing in this section has been recorded yet. On Dec 14 the final firmware was compiled with `arduino-cli` (both rooms and the gateway build without errors), the gateway was flashed and reported `wifi=ok mqtt=ok`, and a node board running the Room 1 firmware connected to it and published telemetry with `temp` and `hum` as `null` (the DHT11 module was faulty; see section 6, item 13). None of that is a sensor reading or evidence of the finished system. Each item below needs a screenshot, a photo or a short recording, saved in `docs/img/` and embedded here with a one-sentence caption. TODO: capture all of them.
 
 | # | Evidence needed | Shows |
 |---|---|---|
-| R1 | TODO: photo of both room nodes, wired, with the gateway (motor and PN2222 driver in Room 1, thermistor and servo flap in Room 2, both on the 5 V power module) | Hardware for both nodes |
-| R2 | TODO: Serial Monitor of each node: Room 1 printing `temp` and `hum`, Room 2 printing `temp` with `"out":"vent"`, every 5 s | Both nodes read their sensors periodically |
+| R1 | TODO: photo of both room nodes, wired, with the gateway (on each node: DHT11, fan LED, status LED) | Hardware for both nodes |
+| R2 | TODO: Serial Monitor of each node printing its own `id` with real `temp` and `hum` every 5 s | Both nodes read their sensors periodically |
 | R3 | TODO: gateway Serial Monitor with `stations=2 PLANT-01 PLANT-02` and publishes from both | BLE from both nodes to the gateway |
 | R4 | TODO: AWS IoT MQTT test client subscribed to `irrigation/#` with telemetry from both rooms and a command | Telemetry and commands through AWS IoT Core |
-| R5 | TODO: DynamoDB `Readings` items for PLANT-01 (with `hum`) and for PLANT-02 (without) | Records stored per device |
-| R6 | TODO: dashboard with both room cards updating (desktop): Room 1 labelled Fan with humidity, Room 2 labelled Vent without | Both nodes shown separately with reported state |
+| R5 | TODO: DynamoDB `Readings` items for PLANT-01 and for PLANT-02 | Records stored per device |
+| R6 | TODO: dashboard with both room cards updating (desktop), each with temperature, humidity, mode, fan state and thresholds | Both nodes shown separately with reported state |
 | R7 | TODO: dashboard on a phone and a tablet width | Responsive design |
-| R8 | TODO: automatic control in Room 1: warming or breathing on the DHT11 starts the motor fan, and it stops again after the room recovers; Room 2 unchanged (video + both cards) | Automatic control, per room |
-| R9 | TODO: automatic control in Room 2: pinching the thermistor opens the vent flap, and it closes again after letting go; Room 1 unchanged (video + both cards) | Automatic control, per room |
+| R8 | TODO: automatic control in Room 1: breathing on its DHT11 turns its fan LED on, and it turns off again after the room recovers; Room 2 unchanged (video + both cards) | Automatic control, per room |
+| R9 | TODO: automatic control in Room 2: the same test on Room 2's DHT11 turns Room 2's fan LED on and off; Room 1 unchanged (video + both cards) | Automatic control, per room |
 | R10 | TODO: a room's `tempMax` changed from the dashboard; the card shows the new threshold reported by the node and the output follows it | Settings, automatic control |
-| R11 | TODO: manual override in each room (fan off in Room 1, vent open in Room 2): card shows waiting, then the reported state, status LED lit; back to auto restores the sensor decision; the other room unchanged throughout | Manual control, back to auto, device-specific commands, reported state |
+| R11 | TODO: manual override in each room (fan on, fan off): card shows waiting, then the reported state, status LED lit; back to auto restores the sensor decision; the other room unchanged throughout | Manual control, back to auto, device-specific commands, reported state |
 | R12 | TODO: `GET /api/devices` without a token → 401 | Protected actions need authentication |
 | R13 | TODO: error message when a command can't be sent or data can't be loaded | Error feedback |
 | R14 | TODO: reconnect tests: a node unplugged and plugged back, Wi-Fi off and on, gateway reset; each recovers without touching the nodes (gateway log + DynamoDB timestamps) | Reconnects |
-| R15 | TODO: assistant answering which room is warmer, whether Room 2's vent is open and why, saying Room 2 has no humidity data, and saying it can't answer last month's temperature | AI assistant |
+| R15 | TODO: assistant answering which room is warmer, whether Room 2's fan is on and why, and saying it can't answer last month's temperature | AI assistant |
 | R16 | TODO: home and references pages | Project pages |
-| R17 | TODO: Room 2's temperature next to a reference thermometer (and the `THERM_OFFSET_C` used, if any) | Thermistor conversion |
 
 TODO: a short table of recorded readings (time, room, temp, hum, mode, output) exported from DynamoDB for a period that includes one automatic cycle per room.
 
@@ -274,10 +259,12 @@ TODO: a short table of recorded readings (time, room, temp, hum, mode, output) e
 6. Least-privilege roles are practical: the Lambda can only query one table and publish to command topics, and the GitHub deploy role can only update one function's code, so no long-lived AWS keys were ever stored in the repository or in GitHub.
 7. Callbacks in embedded networking code must stay short; handing BLE notifications to `loop()` through a queue instead of publishing from the callback keeps the BLE and MQTT stacks from interfering with each other.
 8. Identifiers that are baked into live infrastructure should be neutral, because when the application changed, names such as `PLANT-01` and `irrigation/…` had to stay and be explained rather than renamed.
-9. A library with the right name is not necessarily a library for the board: the Library Manager's Servo library did not compile for our nRF52840 build, and we only found out because we compiled the sketch instead of assuming it would work. Compiling early, and for every configuration (both rooms and the gateway), is the cheapest test there is.
-10. Messages should describe the device that sent them. Once Room 2's readings carried `"out":"vent"` and simply left out the humidity fields, the dashboard and the assistant could follow the data, and no part of the cloud needed a list of which room has which hardware.
-11. A microcontroller pin is a signal, not a power supply. The design therefore gives the motor and the servo their own 5 V supply, switches the motor with a transistor and a flyback diode, and joins only the grounds, so that the board's small 3.3 V regulator never has to carry a load it cannot supply.
-12. One sketch with a single compile-time switch was easier to keep correct than two copies of the firmware, because the BLE service, the command handling and the reporting are shared and only the sensor and output code differ between the rooms.
+9. A library with the right name is not necessarily a library for the board: when a servo was still planned, the Library Manager's Servo library did not compile for our nRF52840 build, and we only found out because we compiled the sketch instead of assuming it would work. Compiling early, and for every configuration (both rooms and the gateway), is the cheapest test there is.
+10. Messages should describe the device that sent them. Every reading says what its output is (`out`) and carries humidity only if the node measures it, and the dashboard and the assistant follow those fields. When Room 2's planned hardware changed from a thermistor and a vent to a DHT11 and a fan LED, the gateway, AWS, the API and the page scripts needed no change.
+11. A faulty part can look like a faulty board. The first node seemed to die whenever the DHT11 was connected; removing one wire at a time showed that the board ran normally without the module, so the module, not the board or the firmware, was the fault. Test a suspect part on its own before rewiring or rewriting anything.
+12. One sketch with a single compile-time switch was easier to keep correct than two copies of the firmware, because the BLE service, the command handling and the reporting are shared and the only difference between the rooms is the device ID.
+13. Wire by the printed label, not by position: clone boards that identify themselves as the same product can have a different number of pins, and one pad off is enough to make every sensor read fail.
+14. Plan the hardware around the parts that are actually on the desk and working. A design with a motor, a transistor driver, a thermistor and a servo was documented before any of those parts had been checked; the simpler design with a DHT11 and two LEDs per room still meets the assignment's requirements and could be built in the time left.
 
 ## 6. Challenges and how we solved them
 
@@ -291,11 +278,12 @@ TODO: a short table of recorded readings (time, room, temp, hum, mode, output) e
 8. **Every website update needed Evan to re-run the bundle.** We set up a GitHub Actions workflow that signs in through GitHub OIDC as a role limited to updating the Lambda's code, so merging to `main` now deploys the site without anyone handling AWS keys.
 9. **The application changed from smart irrigation to two-room ventilation on Dec 13, one day before the deadline, while the AWS setup was already live and could only be changed by Evan.** We kept the existing device IDs, BLE names, MQTT topics and AWS resources so that AWS needed no change, gave the rooms readable names through the device name stored in MongoDB, and re-scoped the firmware, API, dashboard, pages, assistant and documentation in parallel branches.
 
-10. **The Arduino Servo library would not compile for the node board.** With the Library Manager's "Servo" 1.3.0 installed, the Arduino build picks it instead of the one inside the Adafruit nRF52 core, and it fails for the Feather nRF52840 build with `'g_APinDescription' was not declared`. Instead of depending on which Servo library a computer happens to have, the sketch generates the servo pulse itself with the core's `HardwarePWM` class (a 20 ms period and a pulse of 544 to 2400 µs), which is what the core's own Servo library does internally. Room 2 therefore needs no extra library at all.
-11. **The two rooms became two different circuits on Dec 14** (DHT11 and a motor fan in Room 1, a thermistor and a servo vent in Room 2), after the website and the assistant had been written for two equal rooms with a fan and a humidity reading each. We kept one sketch with `#define ROOM`, kept the command format unchanged, and added one telemetry field, `out`, while Room 2 leaves out `hum` and `humMax`. The dashboard and the assistant were changed to follow those fields, so the gateway and AWS again needed no change.
-12. **The rewritten firmware had not been run on the hardware when this report was drafted**, so every stage of the build guide (`station/WIRING.md`) ends with a test and the expected Serial Monitor output, and the sketch reports wiring faults by name (DHT read failed, thermistor shorted or unplugged). On Dec 14 both room builds and the gateway build compiled without errors with `arduino-cli`. TODO: record what happened when the circuits were first powered, and how any problem was fixed.
+10. **The Arduino Servo library would not compile for the node board.** With the Library Manager's "Servo" 1.3.0 installed, the Arduino build picks it instead of the one inside the Adafruit nRF52 core, and it fails for the Feather nRF52840 build with `'g_APinDescription' was not declared`. Instead of depending on which Servo library a computer happens to have, the sketch generates the servo pulse itself with the core's `HardwarePWM` class (a 20 ms period and a pulse of 544 to 2400 µs), which is what the core's own Servo library does internally. The servo is no longer part of the built system (item 13); the code remains as an option.
+11. **On the morning of Dec 14 the plan was two different circuits** (a DHT11 and a motor fan in Room 1, a thermistor and a servo vent in Room 2), after the website and the assistant had been written for two equal rooms. We kept one sketch with `#define ROOM`, kept the command format unchanged, added one telemetry field, `out`, and let a node without a humidity sensor leave out `hum` and `humMax`. The dashboard and the assistant were changed to follow those fields, so the gateway and AWS needed no change. This plan was not built (item 13).
+12. **The first node's sensor reads all failed, although BLE, the gateway and the MQTT publish worked.** The board is a Pro Micro clone with 13 pins per side, one more than the nice!nano it imitates, so wires placed by counting pins were one pad off: sensor power on `RST` and data on `006`. We rewired by the labels printed on the board and added the warning to `station/WIRING.md`. No firmware change was needed.
+13. **The kit's DHT11 module was faulty, and the kit had no thermistor.** With the wiring corrected, the DHT11 still failed, and connecting its power made the board drop off USB with either polarity; without the module the board ran normally, so the module is shorted internally. No thermistor was found in the kit for Room 2 either. The team decided to buy DHT11 modules and to build both rooms as the same minimal circuit: a DHT11, an LED that stands in for the fan, and a status LED. The assignment allows LEDs as outputs ("at least two LEDs or actuators"). The motor driver, the thermistor and the servo were dropped from the build; their code remains as options and the website still follows whatever a node reports. As of this draft the replacement modules are still being bought: the gateway is connected to AWS IoT and a node running the Room 1 firmware publishes telemetry through it with `null` readings. TODO: record the first real readings with the new modules, and how any further problem was fixed.
 
-TODO: add real challenges from the final testing (two nodes at once, commands end to end, reconnect tests, motor and servo wiring) once they are logged in `docs/log.md`.
+TODO: add real challenges from the final testing (two nodes at once, commands end to end, reconnect tests) once they are logged in `docs/log.md`.
 
 ## 7. Contributions
 
@@ -314,17 +302,17 @@ The team agreed to split every area equally. Each column totals 100 %.
 - zyBooks, *ECE 413/513 Web Programming and the Internet of Things*, Fall 2026 (HTML, CSS, JavaScript, Express, MongoDB/Mongoose, token authentication, responsive design).
 
 **Hardware and firmware**
-- Adafruit nRF52 Arduino core 1.7.0, with its Bluefruit BLE library and `HardwarePWM` class (used for the servo): <https://github.com/adafruit/Adafruit_nRF52_Arduino>
+- Adafruit nRF52 Arduino core 1.7.0, with its Bluefruit BLE library (its `HardwarePWM` class is used only by the optional servo code): <https://github.com/adafruit/Adafruit_nRF52_Arduino>
 - nice!nano documentation: <https://nicekeyboards.com/docs/nice-nano/>
-- Adafruit DHT sensor library (Room 1): <https://github.com/adafruit/DHT-sensor-library>
+- Adafruit DHT sensor library (both rooms): <https://github.com/adafruit/DHT-sensor-library>
 - Arduino core for the ESP32 (Espressif) 3.3.13, used for the ESP32 gateway: <https://github.com/espressif/arduino-esp32>
 - NimBLE-Arduino: <https://github.com/h2zero/NimBLE-Arduino>
 - PubSubClient: <https://github.com/knolleary/pubsubclient>
 - ArduinoJson: <https://arduinojson.org/>
 - nRF Connect for Mobile (Nordic Semiconductor), used to test node BLE
-- Thermistor Beta (B parameter) equation used for Room 2's temperature: <https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation>
+- Thermistor Beta (B parameter) equation, used only by the optional thermistor code (not part of the built system): <https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation>
 - Arduino CLI, used to compile the firmware: <https://arduino.github.io/arduino-cli/>
-- ELEGOO UNO R3 "Most Complete Starter Kit": source of the DHT11 module, thermistor, PN2222, 1N4007, DC motor, SG90 servo and Power Supply Module. TODO: add a link to the kit's tutorial if its wiring was followed, and datasheet links for the PN2222, the SG90 and the thermistor (to confirm its 10 kΩ and B = 3950 values)
+- ELEGOO UNO R3 "Most Complete Starter Kit": its DHT11 module was the faulty one. TODO: say which parts of the built nodes came from the kit (LEDs, resistors, breadboards, jumper wires), name the replacement DHT11 modules that were bought, and link the DHT11 datasheet
 
 **Cloud and web**
 - AWS IoT Core developer guide: <https://docs.aws.amazon.com/iot/latest/developerguide/>

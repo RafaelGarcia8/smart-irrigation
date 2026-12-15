@@ -76,8 +76,8 @@
           <dt><a href="https://github.com/adafruit/Adafruit_nRF52_Arduino">Adafruit nRF52 core</a> 1.7.0</dt>
           <dd>Board support for both room nodes (nRF52840 Pro Micro boards, nice!nano-compatible,
             built as Adafruit Feather nRF52840 Express), its Bluefruit BLE library
-            (<code>bluefruit.h</code>), and its <code>HardwarePWM</code> class, which makes the
-            pulse for Room 2's vent servo. No separate Servo library is used.</dd>
+            (<code>bluefruit.h</code>). Its <code>HardwarePWM</code> class is used only by the
+            firmware's optional servo output, which is not part of the built system.</dd>
           <dt><a href="https://github.com/Seeed-Studio/Adafruit_nRF52_Arduino">Seeed nRF52 boards</a></dt>
           <dd>Board support for the Seeed XIAO nRF52840, an alternative node board whose pins are
             noted in <code>station/config.h</code>. The two room nodes are built with the Adafruit
@@ -89,9 +89,9 @@
           <dt><a href="https://arduinojson.org/">ArduinoJson</a> 7</dt>
           <dd>Builds and parses the JSON readings and commands.</dd>
           <dt><a href="https://github.com/adafruit/DHT-sensor-library">Adafruit DHT sensor library</a></dt>
-          <dd>Reads Room 1's DHT11 temperature/humidity sensor. Room 2 needs no sensor library: its
-            thermistor is read on an analog pin and converted with the
-            <a href="https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation">Beta equation</a>.</dd>
+          <dd>Reads the DHT11 temperature/humidity sensor in both rooms. (The firmware's optional
+            thermistor input, not part of the built system, uses the
+            <a href="https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation">Beta equation</a>.)</dd>
         </dl>
       </section>
 
@@ -123,8 +123,8 @@
         <li>The <a href="assistant.html">assistant</a> uses the Claude API with the model
           <code>claude-opus-5-5</code>.</li>
         <li>Before each question, the server fetches the logged-in user's room nodes, their
-          settings and their latest readings and fan or vent states, and puts that data in the
-          prompt. A room that has no humidity sensor is sent without any humidity value. Claude is told to name the room it is talking about, to answer only from
+          settings and their latest readings and fan states, and puts that data in the
+          prompt. Claude is told to name the room it is talking about, to answer only from
           that data, and to say so when the data doesn't support an answer.</li>
         <li>The assistant is read-only: it cannot change settings or send commands. Those go
           through the normal, logged-in dashboard controls.</li>

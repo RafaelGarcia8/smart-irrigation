@@ -6,23 +6,23 @@ Audience: potential investors. Goal: the application and its value, not the code
 
 | Speaker | Part | Time | Length | Narration | Speaking time at 140 words/min | Left for pauses and clips |
 |---|---|---|---|---|---|---|
-| Peter | The problem, and the product in the room | 0:00–1:35 | 1:35 | 191 words | 1:22 | 0:13 |
+| Peter | The problem, and the product in the room | 0:00–1:35 | 1:35 | 194 words | 1:23 | 0:12 |
 | Evan | How it connects, keeps working and scales | 1:35–3:10 | 1:35 | 179 words | 1:17 | 0:18 |
-| Rafael | What the customer sees, the assistant, the value and the ask | 3:10–4:45 | 1:35 | 190 words, plus about 20 for the ask (TODO) | 1:21, or 1:30 with the ask | 0:14, or 0:05 with the ask |
-| **Total** | | | **4:45** | **560 words** (about 580 with the ask) | 4:00 (4:09 with the ask) | 0:45 (0:36 with the ask) |
+| Rafael | What the customer sees, the assistant, the value and the ask | 3:10–4:45 | 1:35 | 183 words, plus about 20 for the ask (TODO) | 1:18, or 1:27 with the ask | 0:17, or 0:08 with the ask |
+| **Total** | | | **4:45** | **556 words** (about 576 with the ask) | 3:58 (4:07 with the ask) | 0:47 (0:38 with the ask) |
 
 Text in `[TODO: …]` inside the narration is not read aloud and is not counted: replace each one with a sourced sentence or delete it. Every sourced sentence you add costs about 5 seconds; if the part goes over 1:35, cut another sentence.
 
-**Status when this was written (Dec 14):** the gateway is flashed and connected to AWS IoT (Wi-Fi and MQTT up). Room 1 is being built. Nothing else has run on the hardware. The narration describes what the system is designed to do. **Correct after rehearsal:** if a clip shows something different from the narration, change the narration, and do not say "we have a working system" until both rooms have been tested end to end.
+**Status when this was written (Dec 14):** the gateway is flashed and connected to AWS IoT (Wi-Fi and MQTT up). A node board running the Room 1 firmware connects to it and publishes telemetry, but with null readings: the kit's DHT11 module was faulty and replacements are being bought. Both rooms are now the same circuit (a DHT11, an LED that stands in for the fan, and a status LED). Nothing else has run on the hardware. The narration describes what the system is designed to do. **Correct after rehearsal:** if a clip shows something different from the narration, change the narration, and do not say "we have a working system" until both rooms have been tested end to end.
 
 ## Before recording
 
 - [ ] Both room nodes running in auto; the dashboard open on a phone and on a laptop.
-- [ ] Clip A (Peter): Room 1's motor fan starting by itself when its DHT11 is breathed on.
-- [ ] Clip B (Peter): Room 2's vent flap opening when its thermistor is pinched between two fingers.
-- [ ] Clip C (Rafael): on the phone, a room switched to manual and its fan turned off (or its vent opened), with the card waiting and then confirming.
-- [ ] Clip D (Rafael): the assistant answering "Is the vent in Room 2 open, and why?".
-- [ ] Photos for the slides: Room 1 circuit, Room 2 circuit, the gateway (TODO photos).
+- [ ] Clip A (Peter): both nodes in frame; Room 1's fan LED turning on by itself when its DHT11 is breathed on, Room 2's LED staying off.
+- [ ] Clip B (Peter): both nodes in frame; Room 2's fan LED turning on after its limit is lowered from the phone, Room 1 unchanged.
+- [ ] Clip C (Rafael): on the phone, a room switched to manual and its fan turned on, with the card waiting and then confirming.
+- [ ] Clip D (Rafael): the assistant answering "Is the fan in Room 2 on, and why?".
+- [ ] Photos for the slides: one room node, both nodes side by side, the gateway (TODO photos).
 - [ ] The slides below, one deck, in speaker order.
 - [ ] Nothing secret on screen (no `.env`, `secrets.h`, certificates, tokens, Wi-Fi password).
 
@@ -32,7 +32,7 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 |---|---|---|
 | 0:00–0:30 | Slide 1 (title), then Slide 2 (the problem) | Most rooms are ventilated by guesswork. A bedroom gets stuffy overnight, a bathroom stays damp long after a shower, a home office overheats in the afternoon, and nobody notices until it's uncomfortable. Humidity that stays high leads to condensation and mould. And the usual fixes waste energy: a fan left running all day, or air conditioning for a whole house when only one room is warm. `[TODO: one sourced figure on damp or mould in homes, or delete]` |
 | 0:30–1:00 | Slide 3 (the product), with the photo of a room node | Two-Room Smart Ventilation puts a small node in each room. It measures the room every five seconds, and when the room gets too warm or too humid, it ventilates that room by itself. When the room is comfortable again, it stops. It waits for a clear margin before it switches off, so it doesn't flick on and off all day. |
-| 1:00–1:35 | Clip A (Room 1's fan starts), then Clip B (Room 2's vent opens), then Slide 4 | Rooms aren't all the same, so the nodes don't have to be. Our first room measures temperature and humidity and runs a fan. Here the air gets humid, and the fan starts by itself. Our second room measures temperature and opens a vent. Each room has its own limits, because a bathroom and a bedroom need different things. Evan will explain how the rooms connect. |
+| 1:00–1:35 | Clip A (Room 1's fan LED turns on), then Clip B (Room 2's turns on at its own limit), then Slide 4 | This is our prototype. Each node measures temperature and humidity, and a light stands in for the room's fan. Here the air in the first room gets humid, and its fan switches on by itself. The second room is still comfortable, so its fan stays off. Each room has its own limits, because a bathroom and a bedroom need different things. Evan will explain how the rooms connect. |
 
 ### Slides (Peter)
 
@@ -46,10 +46,10 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
   - Visual: photo of the Room 1 node (TODO photo)
   - Measures every 5 seconds
   - Starts and stops ventilation by itself
-- **Slide 4: Two rooms, two kinds of ventilation**
-  - Visual: photo of the Room 1 circuit next to the Room 2 circuit (TODO photos)
-  - Room 1: temperature + humidity → fan
-  - Room 2: temperature → vent
+- **Slide 4: Two rooms, each with its own limits**
+  - Visual: photo of the two nodes side by side, one fan light on and one off (TODO photo)
+  - Each room: temperature + humidity → fan (a light in the prototype)
+  - Each room decides for itself
 
 ## Part 2: Evan, how it connects, keeps working and scales (1:35–3:10)
 
@@ -76,8 +76,8 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 
 | Time | On screen (shot or slide) | Says |
 |---|---|---|
-| 3:10–3:38 | Clip C (phone: manual, fan off, the card waits and then confirms) | From your phone you see every room separately: what it measures, and whether its fan is running or its vent is open. If you want control, you have it. Switch a room to manual and control its fan or vent from anywhere. The app shows the change only after the room's node confirms it, so what you see is what is really happening. |
-| 3:38–3:54 | Clip D (the assistant answering), over Slide 8 | You can also just ask. "Is the vent in Room 2 open, and why?" Our assistant looks at that room's real readings and explains. If the data can't answer a question, it says so instead of guessing. |
+| 3:10–3:38 | Clip C (phone: manual, fan on, the card waits and then confirms) | From your phone you see every room separately: what it measures, and whether its fan is running. If you want control, you have it. Switch a room to manual and control its fan from anywhere. The app shows the change only after the room's node confirms it, so what you see is what is really happening. |
+| 3:38–3:54 | Clip D (the assistant answering), over Slide 8 | You can also just ask. "Is the fan in Room 2 on, and why?" Our assistant looks at that room's real readings and explains. If the data can't answer a question, it says so instead of guessing. |
 | 3:54–4:18 | Slide 9 (customers and value) | Our first customers are people with rooms that get damp or stuffy, and small offices, classrooms and rentals where nobody owns the thermostat. `[TODO: market size with a source, or delete]` The value comes in three parts. Comfort, room by room. Healthier air, where humidity is kept down. `[TODO: sourced figure on humidity and mould, or delete]` And lower energy use, because a fan runs only where and when it is needed. `[TODO: estimated energy saving with a source, or delete]` |
 | 4:18–4:45 | Slide 10 (team and ask), ending on the dashboard with both rooms | We are three engineering students at the University of Arizona: Peter on hardware, Evan on cloud infrastructure, and me on the app. `[TODO: say "We have a working system today: two rooms, the gateway, the cloud and the app, running end to end" only after both rooms have been tested end to end]` `[TODO: the ask, about 20 words: what you are asking for and what it pays for, for example a pilot in a named number of rooms]` Two-Room Smart Ventilation: fresh, comfortable rooms, ventilated only when it's needed. Thank you. |
 
@@ -99,8 +99,8 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 ## TODOs for the team
 
 - [ ] **Peter:** a sourced figure on damp or mould in homes for the first shot (0:00–0:30), or delete the placeholder.
-- [ ] **Peter:** photos of the Room 1 and Room 2 circuits and of one node on its own; pictures for Slide 2 that you took yourselves or are licensed to use.
-- [ ] **Peter:** record Clip A and Clip B. Room 1 is still being built and Room 2 has not been powered yet, so check that each clip matches the narration (in Clip A the fan may start from humidity or from temperature; say whichever you show).
+- [ ] **Peter:** photos of one node on its own and of the two nodes side by side; pictures for Slide 2 that you took yourselves or are licensed to use.
+- [ ] **Peter:** record Clip A and Clip B once the replacement DHT11 modules are fitted and both nodes report real readings. Check that each clip matches the narration (in Clip A the fan light may come on from humidity or from temperature; say whichever you show).
 - [ ] **Evan:** the architecture diagram for Slide 5 (the report also needs it as `docs/img/architecture.png`).
 - [ ] **Evan:** estimated parts cost per room with its price source, or delete the sentence and the bullet on Slide 7.
 - [ ] **Rafael:** record Clip C and Clip D; take the phone screenshot for Slide 8.

@@ -8,12 +8,14 @@ Change this file only when the whole team agrees.
 > `PLANT-01` / `PLANT-02`, the BLE UUIDs and the MQTT topics predate this change and stay as they
 > are, so the gateway and AWS need no change. The soil/pump/water formats below are kept only as history.
 >
-> **Hardware per room (Dec 14, 2026):** the two rooms run the same sketch on the same board but
-> with different parts (`#define ROOM` in `station/config.h`):
-> - Room 1 `PLANT-01`: DHT11 (temperature + humidity); output = DC motor fan through a PN2222
->   (or an LED on the same pin). `"out":"fan"`.
-> - Room 2 `PLANT-02`: NTC thermistor (temperature only, **no humidity**); output = SG90 servo
->   vent flap. `"out":"vent"`.
+> **Hardware per room (Dec 14, 2026, final):** both rooms are the SAME circuit and run the same
+> sketch (`#define ROOM` in `station/config.h` only sets the ID):
+> - Room 1 `PLANT-01` and Room 2 `PLANT-02`: DHT11 (temperature + humidity); output = an LED on
+>   pad 006 that stands in for the fan (on = the fan would be running); status LED on pad 011
+>   (lit in MANUAL). Both send `"out":"fan"`, `hum` and `humMax`.
+> - An earlier Dec 14 plan (motor fan in room 1, thermistor + servo vent in room 2) was not built.
+>   The firmware still supports a temperature-only sensor and a vent output as OPTIONS for room 2
+>   (`ROOM2_SENSOR`, `ROOM2_OUTPUT`); the "optional" notes below say how such a node differs.
 
 ## BLE (node ↔ gateway)
 Names:     PLANT-01 (room 1), PLANT-02 (room 2)
@@ -23,29 +25,28 @@ Command:   3116ec59-c25b-470f-b257-720b4eb163c2   write
 MTU:       247 (the JSON is about 80–100 bytes)
 
 ## Telemetry JSON (BLE notify, then MQTT): current, ventilation node
-Room 1: {"id":"PLANT-01","temp":23.4,"hum":41,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
-Room 2: {"id":"PLANT-02","temp":24.3,"mode":"auto","fan":0,"out":"vent","tempMax":26}
+Room 1: {"id":"PLANT-01","temp":23,"hum":41,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
+Room 2: {"id":"PLANT-02","temp":24,"hum":38,"mode":"auto","fan":0,"out":"fan","tempMax":26,"humMax":60}
   id       PLANT-01 | PLANT-02
-  temp     °C, one decimal (a DHT11 gives whole degrees); null after a failed or missing read
-           (DHT read error; thermistor open or shorted)
-  hum      % relative humidity, one decimal; null together with temp. ROOM 1 ONLY: room 2 has no
-           humidity sensor and does not send the key at all (not null, not 0)
+  temp     °C (a DHT11 gives whole degrees); null after a failed or missing read
+  hum      % relative humidity; null together with temp
   mode     "auto" | "manual"
-  fan      1 = output on, 0 = off. Room 1: fan running / stopped. Room 2: vent open / closed
-  out      "fan" | "vent": what this node's output is, i.e. what "fan" means for it
+  fan      1 = output on (fan LED lit), 0 = off
+  out      what this node's output is. "fan" for both built rooms
   tempMax  °C (0–50), default 26
-  humMax   % (0–100), default 60. ROOM 1 ONLY (absent from room 2)
-A reader must treat a missing hum/humMax as "this room has no humidity", and a missing out as "fan"
-(readings stored before Dec 14 have no out).
+  humMax   % (0–100), default 60
+Optional (not built): a node compiled with the temperature-only sensor sends no hum and no humMax key
+at all (not null, not 0), and a node compiled with the vent output sends "out":"vent", where fan 1/0
+means vent open/closed. So a reader must treat a missing hum/humMax as "this room has no humidity",
+and a missing out as "fan" (readings stored before Dec 14 have no out).
 A node sends a reading every 5 s (each new sample) AND right away after any change (output, mode,
 settings), so the website can confirm a command from the state the node reports.
 
-AUTO rule, room 1: fan ON when temp >= tempMax OR hum >= humMax; OFF when temp <= tempMax − 1 °C AND
-hum <= humMax − 5 %; between the two bands the fan keeps its state.
-AUTO rule, room 2: vent OPEN when temp >= tempMax; CLOSED when temp <= tempMax − 1 °C; in between it
-keeps its state.
-Both: a bad or missing reading in auto turns the output off / closes the vent (and temp, and hum in
-room 1, are null). MANUAL: the output stays as the last command set it; readings are still reported.
+AUTO rule, both rooms: fan ON when temp >= tempMax OR hum >= humMax; OFF when temp <= tempMax − 1 °C
+AND hum <= humMax − 5 %; between the two bands the fan keeps its state.
+(Optional temperature-only node: the same rule without the humidity terms.)
+A bad or missing reading in auto turns the output off (and temp and hum are null).
+MANUAL: the output stays as the last command set it; readings are still reported.
 
 The gateway forwards any JSON unchanged, and the IoT rule stores every field, so new fields need no AWS change.
 
@@ -60,8 +61,8 @@ Milestone temperature station (nice!nano v2 + DHT; the TA confirmed on Nov 20 th
 {"cmd":"fan","on":true}             {"cmd":"fan","on":false}
 {"cmd":"settings","tempMax":26,"humMax":60}    (either or both)
 
-The commands are the same for both rooms. "fan" drives whatever the room's output is:
-{"cmd":"fan","on":true} starts the fan in room 1 and OPENS THE VENT in room 2; "on":false stops / closes it.
+The commands are the same for both rooms. "fan" drives whatever the node's output is: the fan LED in
+the built rooms (an optional vent node would open / close its vent on the same command).
 
 Rules the node firmware follows:
 - A fan command switches the node to MANUAL and sets the output; there is no timer, it stays until
@@ -70,9 +71,9 @@ Rules the node firmware follows:
   rule again immediately.
 - settings: tempMax 0–50 (°C), humMax 0–100 (%); in AUTO the new thresholds apply at once.
   Thresholds live on the node (defaults from station/config.h, lost on reset).
-  Room 2 skips humMax (it is not checked, stored or reported); tempMax in the same command still
-  applies, and a settings command with only humMax changes nothing there but is still answered
-  with a reading.
+  (Optional temperature-only node: it skips humMax, which is not checked, stored or reported;
+  tempMax in the same command still applies, and a settings command with only humMax changes
+  nothing there but is still answered with a reading.)
 - A command with a missing or out-of-range field, or an unknown cmd, is ignored as a whole (the
   reason is printed on the node's Serial Monitor). Every accepted command is answered with an
   immediate reading.
