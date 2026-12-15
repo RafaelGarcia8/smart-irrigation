@@ -243,8 +243,8 @@ The **Assistant** page (`assistant.html`) answers questions about the logged-in 
 
 | Member | Contributions |
 |---|---|
-| Rafael | Node and gateway firmware, AWS scripts, API, website, AI assistant, documentation |
-| Evan | AWS account owner: ran the AWS setup and auto-deploy scripts in CloudShell, AWS console views |
-| Peter | Hardware: identified the nice!nano v2, built and debugged the first DHT sensor node. TODO: add who built the final two circuits |
+| Peter | Hardware: boards, sensors, the fan driver and vent servo circuits; room node wiring, sensing and automatic control; built and debugged the first DHT sensor node |
+| Evan | IoT infrastructure: gateway connection to AWS IoT Core, AWS account and setup (IoT rule, DynamoDB, Lambda, API Gateway), auto-deploy |
+| Rafael | Website (accounts, dashboard, device controls), REST API, AI assistant, end-to-end testing |
 
 Percentages per area are in the contribution table in [docs/report.md](docs/report.md).
