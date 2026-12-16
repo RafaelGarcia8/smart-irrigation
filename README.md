@@ -118,7 +118,7 @@ The numbers only show the format; they are not recorded readings. Real readings 
 | `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
 | `cloud/public/js/dashboard.js` | Room cards, polling, Rename button, auto/manual and fan controls (worded from the reading's `out`), threshold form (humidity only for a room that reports it), command confirmation from reported state |
 | `cloud/public/js/login.js`, `register.js`, `assistant.js` | Log in, register (form validation) and assistant chat scripts |
-| `cloud/public/css/style.css`, `pages.css`, `assistant.css` | Mobile-first responsive styles: base, home/references pages and nav, assistant chat |
+| `cloud/public/css/style.css`, `pages.css`, `assistant.css` | Mobile-first responsive styles with light and dark themes: base and nav, home/references pages, assistant chat |
 | `cloud/requests.http` | Every API request, for the VS Code REST Client extension |
 | `cloud/deploy.sh` | Deploys from a laptop that has AWS credentials |
 | `aws/evan-aws.sh` | Builds the whole AWS side in CloudShell (IoT Thing, policy, certificate, rule, DynamoDB, Lambda, API); safe to re-run |

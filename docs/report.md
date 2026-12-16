@@ -212,7 +212,7 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | `cloud/public/js/login.js`, `register.js` | Log in and register scripts (client-side validation) |
 | `cloud/public/js/assistant.js` | Assistant chat: sends the question, shows answers with `textContent` |
 | `cloud/public/css/style.css` | Mobile-first responsive base styles |
-| `cloud/public/css/pages.css` | Home and references layout and nav, with media queries for tablet and desktop |
+| `cloud/public/css/pages.css` | Home and references layout, with media queries for tablet and desktop (the nav is in `style.css`) |
 | `cloud/public/css/assistant.css` | Assistant chat layout |
 | `cloud/package.json` | Node dependencies and the `start`/`dev` scripts |
 | `cloud/.env.example` | Names of the local environment variables (values are never committed) |
