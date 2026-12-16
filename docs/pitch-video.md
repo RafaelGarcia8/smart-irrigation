@@ -15,9 +15,9 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 
 **Status (Dec 15):** both rooms (the same circuit: a DHT11, an LED that stands in for the fan, and a status LED), the gateway, AWS and the live site were tested together on Dec 15 (`docs/log.md`): each room's fan LED turned on by itself when its sensor was breathed on, commands and new limits from the site reached only the room they named, and the assistant answered from both rooms' readings. So "it works today" in Part 3 is true. Not tested: how the gateway recovers when the internet comes back (only the loss was observed: the gateway reported Wi-Fi down and kept both rooms connected). There are no clips: the only live moments are in Rafael's part. **Correct after rehearsal:** if the live screen shows something different from the narration, change the narration.
 
-## How it is recorded (one take)
+## How it is recorded
 
-One continuous recording, no editing: Rafael records a video call (Zoom or Meet) and shares his whole screen, with the pitch deck in present mode and a camera window on the boards. Peter and Evan speak their parts over the slides; Rafael advances the slides at each part's last sentence and does the two live moments in his own part (3:10–3:54). If someone can't join, Rafael reads that part. There are no pre-recorded clips.
+Each person records their own part separately at their own desk, over their own slides, and the parts are joined in order (Peter, Evan, Rafael). Rafael's part includes the two live moments on the dashboard and the assistant (3:10–3:54), with a camera window on the boards. There are no pre-recorded clips of the hardware: Slide 4 uses a photo. Editable copies: `Pitch video slides.pptx` and one `<Name> - video scripts.docx` per person, in the team's `video-materials` folder. Someone has to join the three recordings into one file before uploading.
 
 ## Before recording
 

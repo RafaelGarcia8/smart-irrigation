@@ -1,10 +1,10 @@
-# Implementation demo video: one-take script (about 18:00)
+# Implementation demo video: script (about 18:00)
 
-One continuous recording of Rafael's shared screen on a video call. Part 1 (0:00–8:30) is Rafael alone, live. Part 2: each person narrates their own code slides; Rafael advances the slides. Directions are in (parentheses). No AWS console is shown: the gateway log and History show the AWS path.
+Each person records their own part separately at their own desk, and the parts are joined in order. Part 1 (0:00–8:30) is Rafael alone, live, with the hardware. Part 2: each person records themselves narrating their own code slides. Directions are in (parentheses). No AWS console is shown: the gateway log and History show the AWS path.
 
-Slides: Implementation demo deck (32 slides, https://claude.ai/artifact/T5AMSEW7zMD5edVHatbLzd). Peter and Evan speak over their own slides in Part 2; if one can't join the call, Rafael reads that part.
+Slides: Implementation demo deck (32 slides, https://claude.ai/artifact/T5AMSEW7zMD5edVHatbLzd). Editable copies: `Demo video slides.pptx` and one `<Name> - video scripts.docx` per person, in the team's `video-materials` folder. Someone has to join the three recordings into one file before uploading.
 
-**Before recording:** both nodes on wall power and in auto, both fan LEDs off; gateway on the phone hotspot with `FAKE_READINGS 0` and its Serial Monitor at 115200 visible; the recording laptop on a different network from that hotspot; dashboard logged in as `demo`. If the rooms are at or above the 26 °C limit (on Dec 16 afternoon both were about 27 °C, so both fans were on), either wait until they are below 25 °C or raise the temperature limit on both cards (for example to 30) and say so at 1:25. Never show `secrets.h`, `.env`, or any password. The gateway prints `connecting to Wi-Fi <name>` when it reconnects at 3:15, so the hotspot's name will be on screen in that shot unless the gateway is reflashed with the name removed from that line or the hotspot is renamed first.
+**Before recording:** both nodes on wall power and in auto, both fan LEDs off; gateway on the phone hotspot with `FAKE_READINGS 0` and its Serial Monitor at 115200 visible; the recording laptop on a different network from that hotspot if the recording is uploaded or streamed while filming; dashboard logged in as `demo`. If the rooms are at or above the 26 °C limit (on Dec 16 afternoon both were about 27 °C, so both fans were on), either wait until they are below 25 °C or raise the temperature limit on both cards (for example to 30) and say so at 1:25. Never show `secrets.h`, `.env`, or any password. The gateway prints `connecting to Wi-Fi <name>` when it reconnects at 3:15, so the hotspot's name will be on screen in that shot unless the gateway is reflashed with the name removed from that line or the hotspot is renamed first.
 
 **0:00–0:25 · Rafael · slide 1 “Two-Room Smart Ventilation”**
 
