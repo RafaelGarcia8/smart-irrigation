@@ -177,7 +177,7 @@ unsigned long lastWifiTry = 0, lastMqttTry = 0;
 void ensureWiFi() {
   if (WiFi.status() == WL_CONNECTED || millis() - lastWifiTry < RETRY_MS) return;
   lastWifiTry = millis();
-  Serial.printf("connecting to Wi-Fi %s\n", WIFI_SSID);
+  Serial.println("connecting to Wi-Fi");   // the network name is not printed, so the log can be shown on screen
   WiFi.disconnect();
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 }
