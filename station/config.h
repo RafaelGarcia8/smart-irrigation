@@ -130,7 +130,7 @@ const int SERVO_MAX_US = 2400;           // pulse length for 180°, µs  library
 // is retried, and a short gap is bridged with the last good values.
 const int READ_ATTEMPTS = 3;                 // tries per sample before the sample counts as failed
 const unsigned long READ_RETRY_MS = 1100;    // wait between tries (a DHT11 needs at least 1 s between reads)
-const int HOLD_CYCLES = 2;                   // failed samples in a row that still report the last good values;
+const int HOLD_CYCLES = 6;                   // failed samples in a row (about 30 s) that still report the last good values;
                                              // after that the node reports no reading and turns the output off
 const unsigned long SAMPLE_MS = 5000;   // read the sensor and report every 5 s
 const unsigned long MIN_GAP_MS = 150;   // shortest gap between two notifications (don't flood the gateway)

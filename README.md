@@ -59,7 +59,7 @@ Both rooms are the same circuit; they differ only in their device ID, in the pad
 | Status LED | An LED on pad `011`, lit while the node is in manual mode |
 | Reported as | `"out":"fan"`; `"fan":1` = fan (LED) on |
 
-- **Failed reads:** about half of the single DHT11 reads failed on our boards, so a failed read is tried again after 1.1 s, up to 3 tries per sample. If every try fails, the last good values are reported for at most 2 samples in a row.
+- **Failed reads:** about half of the single DHT11 reads failed on our boards, so a failed read is tried again after 1.1 s, up to 3 tries per sample. If every try fails, the last good values are reported for at most 6 samples in a row (about 30 s).
 - **No good reading after that:** the output turns off and the reading is reported with `temp` and `hum` as `null`. A value is never made up.
 - **Automatic mode (both rooms):** the fan turns **on** when the temperature is at or above `tempMax` **or** the humidity is at or above `humMax`. It turns **off** only when the temperature is at or below `tempMax − 1 °C` **and** the humidity is at or below `humMax − 5 %`.
 - In between the two levels the output keeps its current state (hysteresis), so it doesn't switch back and forth around the threshold. Defaults: `tempMax` 26 °C, `humMax` 60 %.
