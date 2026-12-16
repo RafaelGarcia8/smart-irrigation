@@ -223,7 +223,7 @@ Full parameters, responses, error messages and status codes: **[docs/api.md](doc
 | POST | `/api/auth` | no | Log in; returns a token |
 | GET | `/api/devices` | yes | The user's rooms, each with its newest reading |
 | POST | `/api/devices` | yes | Register a room node (`deviceId` and a name such as "Room 1") |
-| GET | `/api/devices/:id/readings?limit=` | yes | A room's newest readings (owner only, up to 100) |
+| GET | `/api/devices/:id/readings?limit=` | yes | A room's newest readings (owner only, up to 720) |
 | POST | `/api/devices/:id/command` | yes | `{"cmd":"mode","mode":"auto"\|"manual"}` or `{"cmd":"fan","on":true\|false}` (fan on/off; it switches the node to manual), to that room only (owner only). 202 with `sentAt`; 400 bad command; 404 not your room; 502 AWS IoT publish failed |
 | PUT | `/api/devices/:id` | yes | Rename a room: `{"name":"Room 1"}` (1–40 characters). 200 with the node; 400 bad name; 404 not yours |
 | PUT | `/api/devices/:id/settings` | yes | Save `tempMax` (0–50 °C) and/or `humMax` (0–100 %) in MongoDB and send them to the node. 200 with `published: true`, or `published: false` and a `warning` if the node couldn't be reached; 400 bad value |
