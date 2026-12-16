@@ -294,7 +294,7 @@ The system was built and tested on the real hardware on Dec 14 and 15: both room
 
 TODO (Evan from the DynamoDB console, or Rafael through `GET /api/devices/:id/readings?limit=100`): a short table of recorded readings (time, room, temp, hum, mode, output) for a period that includes one automatic cycle per room.
 
-**Not tested, so not claimed:** the logged-out 401 in a browser; a command sent to an unplugged node (the 20 s failure message); how long the gateway takes to reconnect after Wi-Fi returns; a gateway reset; registering a node on a fresh account (PLANT-02 was registered to the demo account during the tests, and both IDs now belong to it); "Fan off" and manual mode from Room 1's card; a `tempMax` change; the phone and tablet layout of the final design. The optional thermistor and servo code was never built.
+**Not tested, so not claimed:** what the pages show a logged-out visitor (the API itself was checked: a request with no token gets 401); a command sent to an unplugged node (the 20 s failure message); how long the gateway takes to reconnect after Wi-Fi returns; a gateway reset; registering a node on a fresh account (PLANT-02 was registered to the demo account during the tests, and both IDs now belong to it); "Fan off" and manual mode from Room 1's card; the rate limits on the live site; the phone and tablet layout of the final design. The optional thermistor and servo code was never built.
 
 ## 5. Lessons learned
 
