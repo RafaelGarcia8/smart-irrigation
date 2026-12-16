@@ -48,9 +48,10 @@
   --shadow-sm: 0 1px 2px rgba(22, 33, 43, 0.06), 0 1px 3px rgba(22, 33, 43, 0.05);
   --shadow-md: 0 2px 6px rgba(22, 33, 43, 0.05), 0 12px 28px rgba(22, 33, 43, 0.08);
 
-  --radius: 16px;                  /* cards and panels */
-  --radius-sm: 10px;               /* buttons, inputs, tiles */
-  --radius-tag: 6px;               /* badges, state tags, chips and the active nav link: squared, not pill-shaped */
+  /* Every corner on the site is square: cards, buttons, fields, tags, chat bubbles and dots. */
+  --radius: 0;
+  --radius-sm: 0;
+  --radius-tag: 0;
   --nav-h: 60px;                   /* nav bar height; the chat page subtracts it from the screen height */
   --speed: 0.18s;                  /* length of hover/focus transitions */
 }
@@ -128,13 +129,13 @@ code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
   padding: 1px 3px;
-  border-radius: 5px;
+  border-radius: 0;
   background: var(--surface-2);
 }
 
 .muted { color: var(--muted); }
 .error { color: var(--error); min-height: 1.5em; margin: 8px 0; }
-.notice { background: var(--warn-bg); color: var(--warn-text); border-radius: var(--radius-sm); padding: 8px 12px; }
+.notice { background: var(--warn-bg); color: var(--warn-text); border-radius: 0; padding: 8px 12px; }
 
 /* Text for screen readers only (kept in the page, moved out of sight) */
 .visually-hidden {
@@ -160,7 +161,7 @@ code {
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: 0;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 8.5h8.5a2.5 2.5 0 1 0-2.5-2.5'/%3E%3Cpath d='M4 12h13a2.5 2.5 0 1 1-2.5 2.5'/%3E%3Cpath d='M4 15.5h5.5a2 2 0 1 1-2 2'/%3E%3C/svg%3E") center / 72% no-repeat,
     var(--gradient);
@@ -192,7 +193,7 @@ nav a {
   align-items: center;
   min-height: 40px;                /* tall enough to tap */
   padding: 4px 12px;
-  border-radius: var(--radius-tag);
+  border-radius: 0;
   color: var(--muted);
   font-weight: 500;
   text-decoration: none;
@@ -228,7 +229,7 @@ nav .nav-links {
   padding: 6px 0 8px;
 }
 nav.open .nav-links { display: flex; animation: fade-in var(--speed) ease-out; }
-nav .nav-links a { min-height: 44px; border-radius: var(--radius-sm); }
+nav .nav-links a { min-height: 44px; border-radius: 0; }
 
 /* Tablets and up: no Menu button, the links sit in a row beside the brand */
 @media (min-width: 600px) {
@@ -240,7 +241,7 @@ nav .nav-links a { min-height: 44px; border-radius: var(--radius-sm); }
     gap: 4px;
     padding: 0;
   }
-  nav .nav-links a { min-height: 40px; border-radius: var(--radius-tag); }
+  nav .nav-links a { min-height: 40px; border-radius: 0; }
 }
 
 /* ---------- 4. Buttons and form fields ---------- */
@@ -256,7 +257,7 @@ button, .button {
   color: var(--on-accent);
   background: var(--gradient);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   box-shadow: var(--shadow-sm);
   text-decoration: none;
   cursor: pointer;
@@ -290,7 +291,7 @@ input, textarea {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   transition: border-color var(--speed), box-shadow var(--speed);
 }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
@@ -305,7 +306,7 @@ input:focus-visible, textarea:focus-visible {
 .panel, .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0;
   box-shadow: var(--shadow-sm);
   padding: 18px;
 }
@@ -313,7 +314,7 @@ input:focus-visible, textarea:focus-visible {
 /* Log in / register: one narrow card in the middle of the page */
 main.auth { max-width: 440px; padding-top: 32px; }
 .auth-card { padding: 24px 20px; box-shadow: var(--shadow-md); }
-.auth-card .mark { width: 40px; height: 40px; border-radius: 12px; }
+.auth-card .mark { width: 40px; height: 40px; border-radius: 0; }
 .auth-card h1 { margin-top: 12px; }
 .auth-card form { max-width: none; margin-top: 16px; }
 .auth-card button { margin-top: 8px; }
@@ -352,7 +353,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   flex: none;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--offline);
   transition: background-color 0.4s;
 }
@@ -361,14 +362,14 @@ main.auth { max-width: 440px; padding-top: 32px; }
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--ok);
   animation: pulse 2s ease-out infinite;
 }
 
 /* Temperature and humidity tiles (a room with no humidity sensor has one, full-width tile) */
 .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.metric { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--surface-2); border-radius: 12px; }
+.metric { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--surface-2); border-radius: 0; }
 .metric-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .metric-value { font-size: 1.7rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
@@ -379,7 +380,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border-radius: var(--radius-tag);
+  border-radius: 0;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--accent);
@@ -392,7 +393,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   content: "";
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 0;
   border: 2px solid currentColor;
 }
 .status.fan-pill.on { color: var(--info-text); background: var(--info-bg); }
@@ -416,7 +417,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
 .hint { font-size: 0.85rem; margin: -4px 0 14px; }
 
 /* Auto / Manual switch: one track with two halves; the highlighted half is the mode the node reports */
-.segmented { display: flex; flex: 1 1 100%; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 12px; }
+.segmented { display: flex; flex: 1 1 100%; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 0; }
 .segmented .seg {
   flex: 1;
   min-height: 40px;
@@ -424,7 +425,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   color: var(--muted);
   background: transparent;
   box-shadow: none;
-  border-radius: 9px;
+  border-radius: 0;
 }
 .segmented .seg:hover:not(:disabled) { color: var(--text); transform: none; box-shadow: none; }
 .segmented .seg[aria-pressed="true"] { color: var(--accent); background: var(--surface); box-shadow: var(--shadow-sm); }
@@ -438,7 +439,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   max-width: none;
   padding: 14px;
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: 0;
 }
 .settings h3 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 0.95rem; }
 .settings label { font-weight: 500; }
@@ -448,7 +449,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
 /* Command feedback under each card's controls: waiting (amber), confirmed (green), failed (red) */
 .cmd-status { min-height: 1.5em; margin: 12px 0 0; font-size: 0.95rem; }
 .cmd-status.pending, .cmd-status.ok, .cmd-status.fail {
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   padding: 10px 12px;
   animation: fade-in 0.25s ease-out;
 }

@@ -34,7 +34,7 @@
   gap: 8px;
   margin: 0;
   padding: 4px 12px;
-  border-radius: var(--radius-tag);
+  border-radius: 0;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--accent);
@@ -44,7 +44,7 @@
   content: "";
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 0;
   background: currentColor;
 }
 .hero h1 {
@@ -91,7 +91,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-top: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: var(--shadow-sm);
   padding: 10px 12px;
   text-align: center;

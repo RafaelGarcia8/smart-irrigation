@@ -33,7 +33,7 @@ main.assistant {
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0;
   box-shadow: var(--shadow-md);
 }
 .chat::before {                    /* a thin strip of the accent gradient along the top edge */
@@ -57,7 +57,7 @@ main.assistant {
 .badge {
   flex: none;
   padding: 3px 10px;
-  border-radius: var(--radius-tag);
+  border-radius: 0;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--accent);
@@ -93,13 +93,13 @@ main.assistant {
   content: "";
   position: absolute;
   inset: -14px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--gradient);
   filter: blur(18px);
   opacity: 0.35;
   animation: breathe 3.6s ease-in-out infinite;
 }
-.orb .mark { position: relative; width: 56px; height: 56px; border-radius: 18px; }
+.orb .mark { position: relative; width: 56px; height: 56px; border-radius: 0; }
 
 /* One row per message. The user's bubble is on the right in the accent gradient;
    the assistant's is on the left, next to the project mark. */
@@ -107,17 +107,16 @@ main.assistant {
 .msg.user { justify-content: flex-end; }
 .msg .mark { margin-top: 2px; }
 .msg-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: calc(100% - 36px); }
-.bubble { max-width: 100%; padding: 10px 14px; border-radius: 18px; }
+.bubble { max-width: 100%; padding: 10px 14px; border-radius: 0; }
 .bubble p { margin: 0 0 0.6em; white-space: pre-wrap; overflow-wrap: anywhere; }   /* pre-wrap keeps single line breaks */
 .bubble p:last-child { margin-bottom: 0; }
 .msg.user .bubble {
   max-width: 88%;
   color: var(--on-accent);
   background: var(--gradient);
-  border-bottom-right-radius: 6px; /* the "tail" corner points at the speaker */
   box-shadow: var(--shadow-sm);
 }
-.msg.bot .bubble { background: var(--surface-2); border-top-left-radius: 6px; }
+.msg.bot .bubble { background: var(--surface-2); }
 
 /* While the answer is being typed out, a caret blinks after the last character */
 .bubble.revealing p:last-child::after {
@@ -144,7 +143,7 @@ main.assistant {
 .dots span {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--accent);
   animation: bounce 1.2s ease-in-out infinite;
 }
@@ -161,7 +160,7 @@ main.assistant {
   color: var(--text);
   background: var(--surface);
   border-color: var(--line);
-  border-radius: var(--radius-tag);
+  border-radius: 0;
   box-shadow: var(--shadow-sm);
 }
 .examples .example:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); filter: none; }
@@ -188,7 +187,7 @@ main.assistant {
   margin: 4px 10px 0;
   padding: 5px 5px 5px 8px;
   border: 2px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(var(--line), var(--line)) border-box;
@@ -221,7 +220,7 @@ main.assistant {
   height: 44px;
   min-height: 0;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
 }
 .ask .send svg { width: 20px; height: 20px; }
 
