@@ -1,5 +1,5 @@
 // models/reading.js: sensor readings live in DynamoDB, because the project requires
-// the AWS IoT rule to store them there. Each item: deviceId (partition key), ts (sort key), soil, mode, pump, ...
+// the AWS IoT rule to store them there. Each item: deviceId (partition key), ts (sort key), temp, hum, mode, fan, out, tempMax, humMax
 const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
 const { DynamoDBDocumentClient, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 

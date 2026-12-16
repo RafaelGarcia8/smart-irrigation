@@ -8,13 +8,13 @@
 POST {{api}}/users
 Content-Type: application/json
 
-{"username":"demo","password":"plants-are-cool"}
+{"username":"demo","password":"choose-a-password"}
 
 ### Log in, then paste the token into @token below
 POST {{api}}/auth
 Content-Type: application/json
 
-{"username":"demo","password":"plants-are-cool"}
+{"username":"demo","password":"choose-a-password"}
 
 ###
 @token = paste-the-token-here
@@ -37,7 +37,7 @@ GET {{api}}/devices/PLANT-01/readings
 POST {{api}}/auth
 Content-Type: application/json
 
-{"username":"demo","password":"wrong"}
+{"username":"demo","password":"choose-a-password"}
 
 ### Add the second room
 POST {{api}}/devices

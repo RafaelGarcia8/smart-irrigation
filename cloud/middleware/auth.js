@@ -6,7 +6,8 @@ module.exports = function (req, res, next) {
     return res.status(401).json({ error: "Missing X-Auth header" });
   }
   try {
-    const decoded = jwt.decode(req.headers["x-auth"], process.env.JWT_SECRET);
+    // HS256 is named so a token claiming another algorithm is refused; decode also refuses an expired token
+    const decoded = jwt.decode(req.headers["x-auth"], process.env.JWT_SECRET, false, "HS256");
     req.username = decoded.username;   // routes use this to check who owns a station
     next();
   } catch (ex) {

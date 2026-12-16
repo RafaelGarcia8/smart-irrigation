@@ -56,7 +56,7 @@ router.post("/auth", limitLogins, async function (req, res) {
     return res.status(401).json({ error: LOGIN_ERROR });
   }
   const exp = Math.floor(Date.now() / 1000) + TOKEN_HOURS * 3600;
-  const token = jwt.encode({ username: user.username, exp: exp }, process.env.JWT_SECRET);
+  const token = jwt.encode({ username: user.username, exp: exp }, process.env.JWT_SECRET, "HS256");
   res.json({ token });
 });
 

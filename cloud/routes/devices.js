@@ -1,9 +1,9 @@
 // routes/devices.js: the logged-in user's room nodes (two-room smart ventilation):
 // their readings, thresholds and commands. IDs stay PLANT-xx (they predate the change).
-// The rooms differ in hardware (Room 1: temperature + humidity and a fan; Room 2: temperature only
-// and a servo vent), but the API treats them alike: readings are returned exactly as the node sent
-// them (including "out":"fan"|"vent" and "hum" only where it exists), and the website decides what
-// to show from those fields. Nothing here depends on which ID a node has.
+// Both built rooms have the same hardware (temperature + humidity sensor, fan LED). The API never
+// assumes that: readings are returned exactly as the node sent them (including "out":"fan"|"vent"
+// and "hum" only where it exists, for the optional node types), and the website decides what to
+// show from those fields. Nothing here depends on which ID a node has.
 const router = require("express").Router();
 const auth = require("../middleware/auth");
 const Device = require("../models/device");
