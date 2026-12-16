@@ -40,6 +40,10 @@ const NAV_LINKS = [
 // Fills the first <nav> on the page (creating one at the top of <body> if missing) with
 // the brand, the page links and the #authLink, and marks the current page's link with
 // aria-current="page" so screen readers and the CSS can tell which page is open.
+//
+// The links go inside <div id="navLinks" class="nav-links">, next to a "Menu" button.
+// On phones the CSS hides that list until the button adds the class "open" to the nav;
+// from 600 px up the button is hidden and the links always show in a row (css/style.css).
 function buildNav() {
   let nav = document.querySelector("nav");
   if (!nav) {
@@ -52,7 +56,32 @@ function buildNav() {
   const current = location.pathname.split("/").pop() || "index.html";
 
   nav.textContent = "";             // drop whatever links the HTML had
-  nav.appendChild(makeLink("index.html", "Smart Ventilation", "brand"));
+
+  // Brand: the project mark (drawn by the .mark rule in the CSS) and the site name
+  const brand = makeLink("index.html", "Smart Ventilation", "brand");
+  const mark = document.createElement("span");
+  mark.className = "mark";
+  mark.setAttribute("aria-hidden", "true");
+  brand.prepend(mark);
+  nav.appendChild(brand);
+
+  // Menu button for phones. aria-expanded tells a screen reader whether the list is showing.
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "nav-toggle";
+  toggle.textContent = "Menu";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "navLinks");
+  toggle.addEventListener("click", function () {
+    const open = nav.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+  nav.appendChild(toggle);
+
+  const list = document.createElement("div");
+  list.id = "navLinks";
+  list.className = "nav-links";
+  nav.appendChild(list);
 
   const links = [...NAV_LINKS, { href: "login.html", text: "Log in", id: "authLink" }];
   for (const item of links) {
@@ -62,7 +91,7 @@ function buildNav() {
     const isCurrent = item.href === current ||
       (item.id === "authLink" && current === "register.html");
     if (isCurrent) a.setAttribute("aria-current", "page");
-    nav.appendChild(a);
+    list.appendChild(a);
   }
 }
 

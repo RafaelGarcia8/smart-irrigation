@@ -9,19 +9,23 @@
   <script src="js/dashboard.js"></script>
 </head>
 <body>
-  <nav>
-    <a class="brand" href="index.html">Smart Ventilation</a>
+  <!-- js/api.js rebuilds this nav on every page; these links are the no-JavaScript fallback -->
+  <nav aria-label="Main">
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Smart Ventilation</a>
+    <a href="index.html">Home</a>
     <a href="dashboard.html">Dashboard</a>
+    <a href="assistant.html">Assistant</a>
+    <a href="references.html">References</a>
     <a id="authLink" href="login.html">Log in</a>
   </nav>
-  <main>
+  <main class="dashboard">
     <h1>Your rooms</h1>
     <p class="muted">Updates every 5 seconds. Buttons send a command to the room's node; the card changes only when the node reports the new state.</p>
     <p id="error" class="error" role="alert"></p>
     <div id="cards"><p class="muted">Loading your rooms…</p></div>
 
-    <section class="panel">
-      <h2>Add a room</h2>
+    <section class="panel add-room" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add a room</h2>
       <p class="muted">Use the ID the room's node advertises over Bluetooth, like PLANT-01.</p>
       <form id="addForm" novalidate>
         <label for="deviceId">Node ID</label>

@@ -25,6 +25,7 @@ const CONFIRM_TIMEOUT_MS = 20000; // give up waiting for confirmation after 20 s
 const STALE_MS = 30000;          // no reading for 30 s (6 missed reports) → probably offline
 
 const cardsById = {};   // deviceId → { box, title, live, status, buttons[], fields{}, saveBtn, station }
+                        // box.dataset.state ("live" / "stale" / "none") colours the card's status dot (see roomState)
 const pending = {};     // deviceId → the command waiting for confirmation (one at a time per room)
 let pollTimer = null;
 let polling = false;
@@ -99,6 +100,34 @@ function setting(station, name) {
 
 // ---------- Live part of a card (rebuilt on every poll) ----------
 
+// How fresh a room's data is, for the status dot in the card's header (styled in css/style.css):
+//   "live"  → a reading arrived in the last 30 s (the dot is green and pulses),
+//   "stale" → the newest reading is older than that (grey dot; the card also says "Offline?"),
+//   "none"  → no reading to show at all (grey dot).
+function roomState(station) {
+  const r = station.latest;
+  if (station.readingsError || !r) return "none";
+  return Date.now() - r.ts > STALE_MS ? "stale" : "live";
+}
+
+// One tile in the readings row: a small label above a large value
+function metric(label, value) {
+  const tile = el("div", "metric");
+  tile.appendChild(el("span", "metric-label", label));
+  tile.appendChild(el("span", "metric-value", value));
+  return tile;
+}
+
+// One state pill ("Mode: auto", "Fan: on"). The live part is rebuilt on every poll, so the last
+// state shown is remembered in live.dataset[key]; when the node reports a different one, the new
+// pill gets the class "changed", which plays a short highlight animation in the CSS.
+function pill(live, key, state, className, text) {
+  const span = el("span", "status " + className, text);
+  if (live.dataset[key] !== undefined && live.dataset[key] !== state) span.classList.add("changed");
+  live.dataset[key] = state;
+  return span;
+}
+
 function fillLive(live, station) {
   live.textContent = "";
   const r = station.latest;
@@ -117,15 +146,18 @@ function fillLive(live, station) {
 
   // A room without a humidity sensor gets no humidity line at all (not a misleading "no reading")
   const readings = el("div", "readings");
-  readings.appendChild(el("p", "big", "Temp " + show(r.temp, " °C")));
-  if (humid) readings.appendChild(el("p", "big", "Humidity " + show(r.hum, " %")));
+  readings.appendChild(metric("Temperature", show(r.temp, " °C")));
+  if (humid) readings.appendChild(metric("Humidity", show(r.hum, " %")));
   live.appendChild(readings);
 
   // Mode and output state, exactly as the node reported them ("Fan: on" or "Vent: open")
   const status = el("p", "status-row");
-  status.appendChild(el("span", "status" + (r.mode === "manual" ? " manual" : ""), "Mode: " + (r.mode || "unknown")));
+  const mode = r.mode || "unknown";
+  status.appendChild(pill(live, "mode", mode, r.mode === "manual" ? "manual" : "", "Mode: " + mode));
   if (r.fan !== undefined) {
-    status.appendChild(el("span", "status" + (isOn(r.fan) ? " on" : ""), out.label + ": " + (isOn(r.fan) ? out.on : out.off)));
+    const on = isOn(r.fan);
+    status.appendChild(pill(live, "fan", on ? "on" : "off", "fan-pill" + (on ? " on" : ""),
+      out.label + ": " + (on ? out.on : out.off)));
   }
   live.appendChild(status);
 
@@ -467,9 +499,15 @@ async function sendSettings(deviceId, values) {
 function createCard(station) {
   const entry = { station: station };
   const box = el("article", "card");
+  // Header row: status dot, room name with its ID, and the Rename button
+  const head = el("header", "card-head");
+  const dot = el("span", "dot");
+  dot.setAttribute("aria-hidden", "true");   // decoration: the "Last update" line says the same in words
+  head.appendChild(dot);
   const title = el("h2", null, station.name + " ");
   title.appendChild(el("small", null, station.deviceId));
-  box.appendChild(title);
+  head.appendChild(title);
+  box.appendChild(head);
   if (isLoggedIn()) {
     // Rename: asks for a new name, saves it with PUT /api/devices/:id, and shows the saved name
     const rename = el("button", "rename", "Rename");
@@ -488,7 +526,7 @@ function createCard(station) {
         window.alert("Couldn't rename the room: " + ex.message);
       }
     });
-    box.appendChild(rename);
+    head.appendChild(rename);
   }
   entry.live = el("div", "live");
   box.appendChild(entry.live);
@@ -534,6 +572,7 @@ async function refresh() {
     entry.station = s;
     entry.title.firstChild.textContent = s.name + " ";
     fillLive(entry.live, s);
+    entry.box.dataset.state = roomState(s);
     if (entry.status) updateControls(entry);
     cards.appendChild(entry.box);   // appending an existing node just moves it, keeping the sorted order
   });

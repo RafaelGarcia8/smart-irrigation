@@ -12,7 +12,7 @@
 <body>
   <!-- js/api.js rebuilds this nav on every page; these links are the no-JavaScript fallback -->
   <nav aria-label="Main">
-    <a class="brand" href="index.html">Smart Ventilation</a>
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Smart Ventilation</a>
     <a href="index.html">Home</a>
     <a href="dashboard.html">Dashboard</a>
     <a href="assistant.html">Assistant</a>
@@ -21,7 +21,9 @@
   </nav>
 
   <main class="page">
-    <header>
+    <!-- Hero: the first thing a visitor sees (styled by .hero in css/pages.css) -->
+    <header class="hero">
+      <p class="eyebrow">Two rooms, two sensor nodes, one dashboard</p>
       <h1>Smart Ventilation</h1>
       <p class="lead">Two rooms keep themselves comfortable and their air fresh, each with
         its own small sensor node. A node switches its room's fan on when the room gets too
