@@ -94,13 +94,15 @@ router.put("/devices/:id", auth, async function (req, res) {
   res.json(deviceFields(device));
 });
 
-// GET /api/devices/:id/readings?limit=1 → newest readings first, only for the node's owner
+// GET /api/devices/:id/readings?limit=1 → newest readings first, only for the node's owner.
+// At most 720 at once: about an hour at one reading every 5 seconds, which is what the
+// dashboard's History graph shows.
 router.get("/devices/:id/readings", auth, async function (req, res) {
   const device = await Device.findOne({ deviceId: req.params.id, owner: req.username });
   if (!device) {
     return res.status(404).json({ error: "Station not found" });
   }
-  const limit = Math.min(parseInt(req.query.limit) || 1, 100);
+  const limit = Math.min(Math.max(parseInt(req.query.limit) || 1, 1), 720);
   res.json(await Reading.latest(device.deviceId, limit));
 });
 

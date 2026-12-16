@@ -588,7 +588,7 @@ async function sendSettings(deviceId, values) {
 function createCard(station) {
   const entry = { station: station };
   const box = el("article", "card");
-  // Header row: status dot, room name with its ID, and the Rename button
+  // Header row: status dot, room name with its ID, and the History and Rename buttons
   const head = el("header", "card-head");
   const dot = el("span", "dot");
   dot.setAttribute("aria-hidden", "true");   // decoration: the "Last update" line says the same in words
@@ -615,6 +615,13 @@ function createCard(station) {
         window.alert("Couldn't rename the room: " + ex.message);
       }
     });
+    // History: opens a popup with graphs of this room's stored readings (history.js)
+    const history = el("button", "rename", "History");
+    history.type = "button";
+    history.addEventListener("click", function () {
+      openHistory(station, title.firstChild.textContent.trim());
+    });
+    head.appendChild(history);
     head.appendChild(rename);
   }
   entry.live = el("div", "live");

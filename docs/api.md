@@ -216,7 +216,7 @@ A node's newest readings, newest first. Only the node's owner can read them.
 
 **Headers:** `X-Auth: <token>`
 
-**Query parameter:** `limit`, the number of readings (default 1, at most 100).
+**Query parameter:** `limit`, the number of readings (default 1, at most 720, about an hour of readings; the dashboard's History graph asks for 120 or 720).
 
 **Responses**
 

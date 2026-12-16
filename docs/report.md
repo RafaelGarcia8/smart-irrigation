@@ -157,6 +157,7 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 - **References:** APIs, libraries and external code with links, and how AI tools were used.
 - **Register / Log in:** client-side validation (username 3+ letters, digits or `_`; password 8+ characters; matching confirmation) before calling the API.
 - **Dashboard** (`dashboard.html`, `js/dashboard.js`): one card per room with temperature, humidity, mode, fan state, thresholds and last update time ("Offline?" when the newest reading is more than 30 s old); a Rename button, which asks for a new name and saves it with `PUT /api/devices/:id`; an auto/manual switch, output buttons, a back-to-auto button, and a threshold form with the same limits as the API. Both rooms report `"out":"fan"` and humidity, so both cards are labelled Fan, with "Fan on" and "Fan off" buttons and both thresholds. The page takes this from each reading rather than from the node ID (`outputOf()`, `hasHumidity()`): a node built with the optional vent output or without a humidity sensor would get vent wording and no humidity fields, with no change to the page. The live part of each card is rebuilt on every poll, while the controls are built once so polling never wipes what the user is typing. Clear messages when data can't be loaded, when a command can't be sent (for example a 502), when thresholds were saved but not delivered, and when a room doesn't confirm a command.
+- **History popup** (`js/history.js`): each room card has a History button that opens a popup with line graphs of that room's stored readings from `GET /api/devices/:id/readings` (up to 720, about an hour): temperature and humidity, each with the room's limit as a dashed line and the times the fan was on shaded. Pointing at a graph shows that reading's time and values; the same data is available as a table. It was checked against a local mock of the API, not yet against the stored readings on the live site.
 - **Assistant:** a chat box for questions about the user's rooms (section 2.9).
 
 ### 2.8 How data reaches the dashboard, and how a command reaches the right node
@@ -209,6 +210,7 @@ Pages in `cloud/public/`, all with the same navigation bar and mobile-first resp
 | `cloud/public/assistant.html` | AI assistant chat page |
 | `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |
 | `cloud/public/js/dashboard.js` | Room cards, polling, Rename button, controls worded from the reported `out` (Fan in both built rooms), humidity shown for a room that reports it, command confirmation from reported state, threshold form |
+| `cloud/public/js/history.js` | History popup on the dashboard: line graphs of a room's stored readings (temperature, humidity, limit, fan-on times) for the last 10 minutes or hour, with a table view |
 | `cloud/public/js/login.js`, `register.js` | Log in and register scripts (client-side validation) |
 | `cloud/public/js/assistant.js` | Assistant chat: sends the question, shows answers with `textContent` |
 | `cloud/public/css/style.css` | Mobile-first responsive base styles |
