@@ -197,6 +197,82 @@ const FIELDS = {
   humMax: { label: "at humidity (%)", min: 0, max: 100, step: "1" },
 };
 
+// A knob for one threshold: drag around it (mouse or finger) or use the arrow keys to turn it.
+// The knob only DRIVES the number field next to it. The field stays the single source of the
+// value, so typing a number still works and the form's own checks and "Save thresholds" are
+// unchanged. Nothing is sent to the room until the form is saved.
+//   input  the number field this knob turns (its min, max and step set the knob's range)
+//   name   what the knob controls, for screen readers
+const KNOB_SWEEP = 270;   // degrees of travel from min to max; the gap is at the bottom
+function buildKnob(input, name) {
+  const min = Number(input.min), max = Number(input.max), step = Number(input.step);
+  const knob = el("div", "knob");
+  knob.tabIndex = 0;
+  knob.setAttribute("role", "slider");
+  knob.setAttribute("aria-label", name);
+  knob.setAttribute("aria-valuemin", String(min));
+  knob.setAttribute("aria-valuemax", String(max));
+  const needle = el("span", "knob-needle");
+  knob.appendChild(needle);
+  knob.appendChild(el("span", "knob-min", String(min)));
+  knob.appendChild(el("span", "knob-max", String(max)));
+
+  // Point the needle at the field's current value
+  function refresh() {
+    const v = Number(input.value);
+    const known = input.value !== "" && Number.isFinite(v);
+    const clamped = Math.min(max, Math.max(min, known ? v : min));
+    const angle = -KNOB_SWEEP / 2 + KNOB_SWEEP * (clamped - min) / (max - min);
+    needle.style.transform = "rotate(" + angle + "deg)";
+    knob.setAttribute("aria-valuenow", String(clamped));
+    knob.classList.toggle("empty", !known);
+  }
+
+  // Put a new value in the field (snapped to its step) and tell the page it changed, exactly as
+  // if it had been typed: the "input" event marks the field as edited so polling leaves it alone.
+  function setValue(v) {
+    const snapped = Math.round(Math.min(max, Math.max(min, v)) / step) * step;
+    input.value = String(Number(snapped.toFixed(2)));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // The pointer's angle around the knob's centre (0° = straight up, clockwise positive) → value
+  function turnTo(e) {
+    const box = knob.getBoundingClientRect();
+    const dx = e.clientX - (box.left + box.width / 2);
+    const dy = e.clientY - (box.top + box.height / 2);
+    let angle = Math.atan2(dx, -dy) * 180 / Math.PI;                       // −180..180
+    angle = Math.min(KNOB_SWEEP / 2, Math.max(-KNOB_SWEEP / 2, angle));    // the bottom gap snaps to the nearer end
+    setValue(min + (angle + KNOB_SWEEP / 2) / KNOB_SWEEP * (max - min));
+  }
+
+  knob.addEventListener("pointerdown", function (e) {
+    knob.setPointerCapture(e.pointerId);   // keep receiving moves when the pointer leaves the knob
+    knob.classList.add("turning");
+    turnTo(e);
+  });
+  knob.addEventListener("pointermove", function (e) {
+    if (knob.hasPointerCapture(e.pointerId)) turnTo(e);
+  });
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    knob.addEventListener(type, function () { knob.classList.remove("turning"); });
+  });
+  knob.addEventListener("keydown", function (e) {
+    const now = Number(knob.getAttribute("aria-valuenow"));
+    const big = (max - min) / 10;
+    const moves = { ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step, PageUp: big, PageDown: -big };
+    if (e.key in moves) setValue(now + moves[e.key]);
+    else if (e.key === "Home") setValue(min);
+    else if (e.key === "End") setValue(max);
+    else return;
+    e.preventDefault();   // don't scroll the page
+  });
+  input.addEventListener("input", refresh);   // typing in the field turns the knob too
+  refresh();
+  knob.refresh = refresh;
+  return knob;
+}
+
 function buildControls(entry) {
   const id = entry.station.deviceId;
   const controls = el("div", "controls");
@@ -243,6 +319,8 @@ function buildControls(entry) {
   form.appendChild(el("h3", null, "Automatic thresholds"));
   entry.fields = {};
   entry.labels = {};
+  entry.dials = {};   // one block per threshold: its label, knob and number field
+  entry.knobs = {};
   Object.keys(FIELDS).forEach(function (name) {
     const f = FIELDS[name];
     const label = el("label");
@@ -258,8 +336,13 @@ function buildControls(entry) {
     // Once the user edits a field, polling stops overwriting it until the change is confirmed
     input.addEventListener("input", function () { input.dataset.dirty = "1"; });
     entry.fields[name] = input;
-    form.appendChild(label);
-    form.appendChild(input);
+    const dial = el("div", "dial");
+    entry.knobs[name] = buildKnob(input, name === "tempMax" ? "Temperature threshold" : "Humidity threshold");
+    dial.appendChild(label);
+    dial.appendChild(entry.knobs[name]);
+    dial.appendChild(input);
+    entry.dials[name] = dial;
+    form.appendChild(dial);
   });
   const save = el("button", null, "Save thresholds");
   save.type = "submit";
@@ -323,6 +406,7 @@ function updateControls(entry) {
   const humid = hasHumidity(station.latest);
   entry.labels.humMax.hidden = !humid;
   entry.fields.humMax.hidden = !humid;
+  entry.dials.humMax.hidden = !humid;   // takes the humidity knob away with them
 
   // Put the current thresholds in the form, unless the user is editing that field
   Object.keys(entry.fields).forEach(function (name) {
@@ -331,6 +415,7 @@ function updateControls(entry) {
     if (!input.dataset.dirty && document.activeElement !== input && value !== undefined && value !== null) {
       input.value = value;
     }
+    entry.knobs[name].refresh();   // the needle follows the field
   });
 
   // Highlight the mode the node REPORTS (not the one last clicked)
