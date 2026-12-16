@@ -57,7 +57,7 @@ main.assistant {
 .badge {
   flex: none;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-tag);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--accent);
@@ -161,7 +161,7 @@ main.assistant {
   color: var(--text);
   background: var(--surface);
   border-color: var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-tag);
   box-shadow: var(--shadow-sm);
 }
 .examples .example:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); filter: none; }
@@ -188,7 +188,7 @@ main.assistant {
   margin: 4px 10px 0;
   padding: 5px 5px 5px 8px;
   border: 2px solid transparent;
-  border-radius: 26px;
+  border-radius: var(--radius-sm);
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(var(--line), var(--line)) border-box;
@@ -221,7 +221,7 @@ main.assistant {
   height: 44px;
   min-height: 0;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
 }
 .ask .send svg { width: 20px; height: 20px; }
 

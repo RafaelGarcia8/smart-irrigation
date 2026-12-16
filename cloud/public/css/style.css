@@ -50,6 +50,7 @@
 
   --radius: 16px;                  /* cards and panels */
   --radius-sm: 10px;               /* buttons, inputs, tiles */
+  --radius-tag: 6px;               /* badges, state tags, chips and the active nav link: squared, not pill-shaped */
   --nav-h: 60px;                   /* nav bar height; the chat page subtracts it from the screen height */
   --speed: 0.18s;                  /* length of hover/focus transitions */
 }
@@ -191,7 +192,7 @@ nav a {
   align-items: center;
   min-height: 40px;                /* tall enough to tap */
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-tag);
   color: var(--muted);
   font-weight: 500;
   text-decoration: none;
@@ -239,7 +240,7 @@ nav .nav-links a { min-height: 44px; border-radius: var(--radius-sm); }
     gap: 4px;
     padding: 0;
   }
-  nav .nav-links a { min-height: 40px; border-radius: 999px; }
+  nav .nav-links a { min-height: 40px; border-radius: var(--radius-tag); }
 }
 
 /* ---------- 4. Buttons and form fields ---------- */
@@ -378,7 +379,7 @@ main.auth { max-width: 440px; padding-top: 32px; }
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-tag);
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--accent);

@@ -134,7 +134,7 @@ Demo 11:30–15:55, code 15:55–18:00.
 ### Slides (Rafael)
 
 - **Slide 11: The website**
-  - Pages: Home, Dashboard, Assistant, References, Log in, Create account
+  - Pages: Home (from the site name), Dashboard, Assistant, References, Log in, Create account
   - Mobile first: breakpoints at 600 px and 992 px
 - **Slide 12: Accounts and protected endpoints**
   - `POST /api/users`, `POST /api/auth` → token

@@ -31,7 +31,6 @@ function logout() {
 // <nav></nav> (or the old hard-coded links): buildNav() replaces its contents, so a new
 // page gets the full menu without editing every HTML file.
 const NAV_LINKS = [
-  { href: "index.html", text: "Home" },
   { href: "dashboard.html", text: "Dashboard" },
   { href: "assistant.html", text: "Assistant" },
   { href: "references.html", text: "References" }
