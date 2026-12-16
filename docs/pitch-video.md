@@ -8,10 +8,10 @@ Audience: potential investors. Goal: the application and its value, not the code
 |---|---|---|---|---|---|---|
 | Peter | The problem, and the product in the room | 0:00–1:35 | 1:35 | 194 words | 1:23 | 0:12 |
 | Evan | How it connects, keeps working and scales | 1:35–3:10 | 1:35 | 179 words | 1:17 | 0:18 |
-| Rafael | What the customer sees, the assistant, the value and the ask | 3:10–4:45 | 1:35 | 193 words, plus about 20 for the ask (TODO) | 1:23, or 1:31 with the ask | 0:12, or 0:04 with the ask |
+| Rafael | What the customer sees, the assistant, the value and the ask | 3:10–4:45 | 1:35 | 218 words, including the 25-word ask | about 1:33 | about 0:02 |
 | **Total** | | | **4:45** | **566 words** (about 586 with the ask) | 4:03 (4:11 with the ask) | 0:42 (0:34 with the ask) |
 
-Text in `[TODO: …]` inside the narration is not read aloud and is not counted: replace each one with a sourced sentence or delete it. Every sourced sentence you add costs about 5 seconds; if the part goes over 1:35, cut another sentence. Rafael's part has only about 4 seconds left once the ask is in, so any sourced sentence added there must replace another one.
+Text in `[TODO: …]` inside the narration is not read aloud and is not counted: replace each one with a sourced sentence or delete it. Every sourced sentence you add costs about 5 seconds; if the part goes over 1:35, cut another sentence. Rafael's part has only about 2 seconds left now that the ask is in, so any sourced sentence added there must replace another one.
 
 **Status (Dec 15):** both rooms (the same circuit: a DHT11, an LED that stands in for the fan, and a status LED), the gateway, AWS and the live site were tested together on Dec 15 (`docs/log.md`): each room's fan LED turned on by itself when its sensor was breathed on, commands and new limits from the site reached only the room they named, and the assistant answered from both rooms' readings. So "it works today" in Part 3 is true. Not tested: how the gateway recovers when the internet comes back (only the loss was observed: the gateway reported Wi-Fi down and kept both rooms connected). No clip has been recorded yet. **Correct after recording:** if a clip shows something different from the narration, change the narration.
 
@@ -23,7 +23,7 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 - [ ] Clip B (Peter): both nodes in frame; Room 2's fan LED turning on after its humidity limit is lowered from the phone to below the room's current humidity, Room 1 unchanged. Tested on Dec 15 on Room 1 only (limit 11: fan on within a second); try it on Room 2 before recording.
 - [ ] Clip C (Rafael): on the phone, a room switched to manual and its fan turned on, with the card waiting and then confirming.
 - [ ] Clip D (Rafael): the assistant answering "Is the fan in Room 2 on, and why?".
-- [ ] Photos for the slides: one room node, both nodes side by side, the gateway (TODO photos).
+- [x] Photos for the slides: one room node, both nodes side by side, the gateway (in the pitch deck).
 - [ ] The slides below, one deck, in speaker order.
 - [ ] Nothing secret on screen (no `.env`, `secrets.h`, certificates, tokens, Wi-Fi password).
 
@@ -44,11 +44,11 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
   - Visual: three pictures side by side: a stuffy bedroom, a fogged bathroom mirror, mould in a window corner (TODO: use photos you took or images you are licensed to use, with credit)
   - Fans left on all day, or cooling the whole house for one room
 - **Slide 3: A node in every room**
-  - Visual: photo of the Room 1 node (TODO photo)
+  - Visual: photo of the Room 1 node (in the deck)
   - Measures every 5 seconds
   - Starts and stops ventilation by itself
 - **Slide 4: Two rooms, each with its own limits**
-  - Visual: photo of the two nodes side by side, one fan light on and one off (TODO photo)
+  - Visual: photo of the two nodes side by side (in the deck)
   - Each room: temperature + humidity → fan (a light in the prototype)
   - Each room decides for itself
 
@@ -80,12 +80,12 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
 | 3:10–3:38 | Clip C (phone: manual, fan on, the card waits and then confirms) | From your phone you see every room separately: what it measures, and whether its fan is running. If you want control, you have it. Switch a room to manual and control its fan from anywhere. The app shows the change only after the room's node confirms it, so what you see is what is really happening. |
 | 3:38–3:54 | Clip D (the assistant answering), over Slide 8 | You can also just ask. "Is the fan in Room 2 on, and why?" Our assistant looks at that room's real readings and explains. If the data can't answer a question, it says so instead of guessing. |
 | 3:54–4:18 | Slide 9 (customers and value) | Our first customers are people with rooms that get damp or stuffy, and small offices, classrooms and rentals where nobody owns the thermostat. `[TODO: market size with a source, or delete]` The value comes in three parts. Comfort, room by room. Healthier air, where humidity is kept down. `[TODO: sourced figure on humidity and mould, or delete]` And lower energy use, because a fan runs only where and when it is needed. `[TODO: estimated energy saving with a source, or delete]` |
-| 4:18–4:45 | Slide 10 (team and ask), ending on the dashboard with both rooms | We are three engineering students at the University of Arizona: Peter on hardware, Evan on cloud infrastructure, and me on the app. And it works today, end to end, in two rooms. `[TODO: the ask, about 20 words: what you are asking for and what it pays for, for example a pilot in a named number of rooms]` Two-Room Smart Ventilation: fresh, comfortable rooms, ventilated only when it's needed. Thank you. |
+| 4:18–4:45 | Slide 10 (team and ask), ending on the dashboard with both rooms | We are three engineering students at the University of Arizona: Peter on hardware, Evan on cloud infrastructure, and me on the app. And it works today, end to end, in two rooms. We're asking for a one-semester pilot in ten rooms of one building. It pays for the nodes, and shows how much less the fans run. Two-Room Smart Ventilation: fresh, comfortable rooms, ventilated only when it's needed. Thank you. |
 
 ### Slides (Rafael)
 
 - **Slide 8: See it, control it, ask about it**
-  - Visual: phone screenshot of the dashboard with both room cards (TODO screenshot)
+  - Visual: screenshot of the dashboard with both room cards (in the deck)
   - Shows only what the room confirms
   - An assistant that answers from real readings
 - **Slide 9: Who it's for, and why**
@@ -94,20 +94,22 @@ Text in `[TODO: …]` inside the narration is not read aloud and is not counted:
   - Market size: TODO (sourced figure, or remove this bullet)
 - **Slide 10: Team and ask**
   - Peter: hardware · Evan: cloud infrastructure · Rafael: app and testing
-  - The ask: TODO
+  - The ask: a one-semester pilot, ten rooms in one building. It pays for the nodes, and measures comfort and fan run-time against today.
   - Visual: the website address and the dashboard with both rooms
 
 ## TODOs for the team
 
 - [ ] **Peter:** a sourced figure on damp or mould in homes for the first shot (0:00–0:30), or delete the placeholder.
-- [ ] **Peter:** photos of one node on its own and of the two nodes side by side; pictures for Slide 2 that you took yourselves or are licensed to use.
+- [x] **Peter:** photos of one node on its own and of the two nodes side by side (in the deck).
+- [ ] **Peter:** pictures for Slide 2 that you took yourselves or are licensed to use.
 - [ ] **Peter:** record Clip A and Clip B (both nodes report real readings since Dec 15). Check that each clip matches the narration: in the test, Clip A's fan light came on from humidity, as the narration says. Clip B has been tried on Room 1 only.
 - [ ] **Evan:** "the gateway reconnects on its own" (2:05–2:40) is what the code does, but only the loss of Wi-Fi has been observed. Turn the hotspot off and on once and confirm it before recording.
 - [ ] **Evan:** the architecture diagram for Slide 5 (the report also needs it as `docs/img/architecture.png`).
 - [ ] **Evan:** estimated parts cost per room with its price source, or delete the sentence and the bullet on Slide 7.
-- [ ] **Rafael:** record Clip C and Clip D; take the phone screenshot for Slide 8.
+- [ ] **Rafael:** record Clip C and Clip D.
+- [x] **Rafael:** dashboard screenshot for Slide 8 (in the deck).
 - [ ] **Rafael:** market size, humidity and mould figure, and energy saving: each with a source, or delete it. Do not invent numbers.
-- [ ] **Rafael:** write the ask (about 20 words). "It works today" is now in the narration: both rooms were tested end to end on Dec 15.
+- [x] **Rafael:** the ask is written (25 words, a one-semester pilot in ten rooms). "It works today" is now in the narration: both rooms were tested end to end on Dec 15.
 - [ ] **All:** the roles on Slide 10 and in the narration (Peter hardware, Evan cloud infrastructure, Rafael app and testing) must agree with the Team section of the home page (`cloud/public/index.html`), the README and the contribution table in `docs/report.md`.
 - [ ] **All:** rehearse once with a timer. Each part 1:35 or less, total 4:45 or less, never over 5:00. Correct any sentence that the clips contradict.
 - [ ] **All:** upload to YouTube as **Unlisted**, check that it plays in a private window, and put the link in the README and the report (both still say TODO for the pitch video link).
