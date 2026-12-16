@@ -52,6 +52,15 @@
   --radius: 0;
   --radius-sm: 0;
   --radius-tag: 0;
+  /* The thermostat-style threshold knob: cream face, brass ring, red pointer */
+  --knob-face: #efe6d2;
+  --knob-face-hi: #fbf6ea;
+  --knob-ring: #c9a961;
+  --knob-rim: #7a6233;
+  --knob-mark: #4a3d22;
+  --knob-dial: #b8924a;
+  --knob-dial-hi: #e6c988;
+  --knob-pointer: #b3261e;
   --nav-h: 60px;                   /* nav bar height; the chat page subtracts it from the screen height */
   --speed: 0.18s;                  /* length of hover/focus transitions */
 }
@@ -448,50 +457,73 @@ main.auth { max-width: 440px; padding-top: 32px; }
 /* One threshold: label, knob, number field, stacked and centred */
 .dial { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 
-/* The knob: a square face with a needle that turns through 270°, minimum at the lower left and
-   maximum at the lower right. dashboard.js rotates the needle; touch-action stops a finger
-   drag on the knob from scrolling the page. */
+/* The knob: a round dial like an old wall thermostat (the one round control on a square site).
+   A fixed outer ring carries the tick marks, minimum at the lower left and maximum at the lower
+   right; the centre dial turns through 270° and its pointer shows the value. dashboard.js adds
+   the ticks and rotates the dial; touch-action stops a finger drag from scrolling the page. */
 .knob {
   position: relative;
-  width: 104px;
-  height: 104px;
-  border: 2px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  border: 2px solid var(--knob-rim);
+  background: radial-gradient(circle at 35% 28%, var(--knob-face-hi), var(--knob-face) 70%);
+  box-shadow: var(--shadow), inset 0 0 0 4px var(--knob-ring);
   cursor: grab;
   touch-action: none;
   user-select: none;
-  transition: border-color var(--speed);
+  transition: border-color var(--speed), box-shadow var(--speed);
 }
 .knob:hover, .knob.turning { border-color: var(--accent); }
 .knob.turning { cursor: grabbing; }
-.knob:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* The needle is a bar from the centre towards the edge; rotating it about its lower end turns it */
-.knob-needle {
+.knob:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* A tick is a thin bar from the knob's centre; only its outer end is painted, so it reads as a
+   mark on the rim. The rotation comes from dashboard.js. */
+.knob-tick {
   position: absolute;
-  left: calc(50% - 3px);
-  bottom: 50%;
-  width: 6px;
-  height: 40px;
-  background: var(--gradient);
+  left: calc(50% - 1px);
+  top: 8px;
+  width: 2px;
+  height: 56px;                       /* from near the rim to the centre: the turning radius */
   transform-origin: 50% 100%;
+  background: linear-gradient(var(--knob-mark) 0 7px, transparent 7px);
+}
+.knob-tick.major { left: calc(50% - 1.5px); width: 3px; background: linear-gradient(var(--knob-mark) 0 11px, transparent 11px); }
+
+/* The centre dial turns; a smooth turn for key presses, none while dragging so it follows the finger */
+.knob-dial {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--knob-rim);
+  background: radial-gradient(circle at 32% 26%, var(--knob-dial-hi), var(--knob-dial) 72%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: transform 0.12s ease-out;
 }
-.knob.turning .knob-needle { transition: none; }   /* follow the finger exactly while dragging */
-.knob.empty .knob-needle { opacity: 0.3; }          /* no value yet */
-/* A square hub over the needle's pivot */
-.knob::after {
+.knob.turning .knob-dial { transition: none; }
+.knob.empty .knob-dial { opacity: 0.45; }           /* no value yet */
+/* The pointer: a red mark at the top edge of the dial, as on a thermostat */
+.knob-pointer {
+  position: absolute;
+  left: calc(50% - 3px);
+  top: 4px;
+  width: 6px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--knob-pointer);
+}
+/* A small cap in the middle of the dial */
+.knob-dial::after {
   content: "";
   position: absolute;
-  left: calc(50% - 7px);
-  top: calc(50% - 7px);
-  width: 14px;
-  height: 14px;
-  background: var(--text);
+  inset: 38%;
+  border-radius: 50%;
+  background: var(--knob-rim);
 }
-.knob-min, .knob-max { position: absolute; bottom: 3px; font-size: 0.7rem; color: var(--muted); }
-.knob-min { left: 6px; }
-.knob-max { right: 6px; }
+.knob-min, .knob-max { position: absolute; bottom: 4px; font-size: 0.68rem; font-weight: 600; color: var(--knob-mark); }
+.knob-min { left: 36px; }
+.knob-max { right: 34px; }
 .settings button { grid-column: 1 / -1; margin-top: 4px; }
 
 /* Command feedback under each card's controls: waiting (amber), confirmed (green), failed (red) */

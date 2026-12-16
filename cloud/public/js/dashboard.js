@@ -197,13 +197,15 @@ const FIELDS = {
   humMax: { label: "at humidity (%)", min: 0, max: 100, step: "1" },
 };
 
-// A knob for one threshold: drag around it (mouse or finger) or use the arrow keys to turn it.
+// A round dial for one threshold, styled like an old wall thermostat: a fixed ring of tick marks
+// with a centre dial that turns. Drag around it (mouse or finger) or use the arrow keys to turn it.
 // The knob only DRIVES the number field next to it. The field stays the single source of the
 // value, so typing a number still works and the form's own checks and "Save thresholds" are
 // unchanged. Nothing is sent to the room until the form is saved.
 //   input  the number field this knob turns (its min, max and step set the knob's range)
 //   name   what the knob controls, for screen readers
 const KNOB_SWEEP = 270;   // degrees of travel from min to max; the gap is at the bottom
+const KNOB_TICKS = 10;    // tick marks divide the range into this many parts
 function buildKnob(input, name) {
   const min = Number(input.min), max = Number(input.max), step = Number(input.step);
   const knob = el("div", "knob");
@@ -212,7 +214,16 @@ function buildKnob(input, name) {
   knob.setAttribute("aria-label", name);
   knob.setAttribute("aria-valuemin", String(min));
   knob.setAttribute("aria-valuemax", String(max));
-  const needle = el("span", "knob-needle");
+  // Tick marks around the ring, one every tenth of the range (longer at the ends and the middle).
+  // Each tick is a short bar turned to its angle; the CSS pushes it out to the rim.
+  for (let i = 0; i <= KNOB_TICKS; i++) {
+    const tick = el("span", i % (KNOB_TICKS / 2) === 0 ? "knob-tick major" : "knob-tick");
+    tick.style.transform = "rotate(" + (-KNOB_SWEEP / 2 + KNOB_SWEEP * i / KNOB_TICKS) + "deg)";
+    knob.appendChild(tick);
+  }
+  // The centre dial is the part that turns; its pointer shows the value on the ring
+  const needle = el("span", "knob-dial");
+  needle.appendChild(el("span", "knob-pointer"));
   knob.appendChild(needle);
   knob.appendChild(el("span", "knob-min", String(min)));
   knob.appendChild(el("span", "knob-max", String(max)));
