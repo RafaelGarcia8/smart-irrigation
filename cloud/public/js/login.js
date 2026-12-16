@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", function () {
       localStorage.setItem("token", data.token);
       location.href = "dashboard.html";
     } catch (ex) {
-      error.textContent = ex.message === "Bad username" || ex.message === "Bad password"
+      error.textContent = ex.message === "Wrong username or password"
         ? "That username and password don't match an account."
         : "Couldn't log in: " + ex.message;
       button.disabled = false;

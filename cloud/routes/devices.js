@@ -64,15 +64,19 @@ router.get("/devices", auth, async function (req, res) {
 
 // POST /api/devices  { deviceId, name } → 201 with the new node
 router.post("/devices", auth, async function (req, res) {
-  const { deviceId, name } = req.body;
-  if (!/^PLANT-\d{2}$/.test(deviceId || "")) {
+  const { deviceId, name } = req.body || {};
+  // Both must be text: an object here could otherwise end up inside a database query
+  if (typeof deviceId !== "string" || !ID_PATTERN.test(deviceId)) {
     return res.status(400).json({ error: "Station IDs look like PLANT-01" });
+  }
+  if (name !== undefined && (typeof name !== "string" || name.trim().length > 40)) {
+    return res.status(400).json({ error: "name must be at most 40 characters" });
   }
   if (await Device.findOne({ deviceId })) {
     return res.status(400).json({ error: "That station is already registered" });
   }
-  const device = await Device.create({ deviceId, name: name || deviceId, owner: req.username });
-  res.status(201).json(device);
+  const device = await Device.create({ deviceId, name: (name || "").trim() || deviceId, owner: req.username });
+  res.status(201).json(deviceFields(device));   // only the public fields, not the database document
 });
 
 // PUT /api/devices/:id  {"name":"Room 1"} → 200 with the node

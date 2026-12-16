@@ -113,6 +113,7 @@ The numbers only show the format; they are not recorded readings. Real readings 
 | `cloud/routes/devices.js` | Rooms (list, register, rename), readings, commands and thresholds |
 | `cloud/routes/assistant.js` | AI device assistant: `POST /api/assistant` loads the user's room data, asks Claude, returns the answer (read-only) |
 | `cloud/lib/iot.js` | Publishes one command to `irrigation/<id>/command` through AWS IoT (`IOT_ENDPOINT`) |
+| `cloud/lib/security.js` | Security headers for every response, the in-memory rate limiter used by login, sign-up and the assistant, and the caller's IP address |
 | `cloud/public/index.html`, `references.html` | Home page (application, sensors and outputs, automatic control, architecture, team) and references page (APIs, libraries, AI-tool use) |
 | `cloud/public/register.html`, `login.html`, `dashboard.html`, `assistant.html` | Register, log in, dashboard and assistant pages |
 | `cloud/public/js/api.js` | Token storage, authenticated requests, log out, nav on every page |

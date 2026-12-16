@@ -67,6 +67,14 @@ The dashboard logs the user out when it gets either one.
 
 ---
 
+## Limits that apply to every request
+
+- A request body over 10 kB gets 413 `{"error": "Request body too large"}`; a body that isn't valid JSON gets 400 `{"error": "The request body is not valid JSON"}`.
+- A server error gets 500 `{"error": "Server error"}` with no details; the details go to the server log only.
+- Every response carries security headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`), and `/api/` responses are sent with `Cache-Control: no-store`. No CORS headers are sent, so pages on other sites can't read the API from a browser.
+- `POST /api/assistant` allows 20 questions per user per 10 minutes, then answers 429 with `Retry-After`.
+- The rate limits are counted in the memory of each running copy of the Lambda function, so they are approximate (see `cloud/lib/security.js`).
+
 ## POST /api/users
 
 Creates an account. The password is hashed with bcryptjs (10 salt rounds), and only the hash is stored.
@@ -78,14 +86,16 @@ Creates an account. The password is hashed with bcryptjs (10 salt rounds), and o
 | `username` | string | yes |
 | `password` | string | yes |
 
-The register page also checks that the username is 3 or more letters, digits or `_`, that the password is at least 8 characters, and that both password fields match. The API itself only requires both fields.
+The register page also checks that the username is 3 or more letters, digits or `_`, that the password is at least 8 characters, and that both password fields match. The API checks the same rules itself: both must be strings, the username 3 to 30 letters, numbers or `_`, the password 8 to 72 characters.
 
 **Responses**
 
 | Code | Body |
 |---|---|
 | 201 | `Created` (plain text) |
-| 400 | `{"error": "Missing username and/or password"}` |
+| 400 | `{"error": "Usernames are 3 to 30 letters, numbers or _"}` |
+| 400 | `{"error": "Passwords are 8 to 72 characters"}` |
+| 429 | `{"error": "Too many requests. Try again in N minute(s)."}` with a `Retry-After` header (more than 20 sign-ups in 15 minutes from one address) |
 | 400 | `{"error": "That username is taken"}` |
 
 ```bash
@@ -105,8 +115,10 @@ Logs in. Returns a token for the `X-Auth` header.
 | Code | Body |
 |---|---|
 | 200 | `{"token": "eyJ0eXAiOiJKV1Qi..."}` |
-| 401 | `{"error": "Bad username"}` |
-| 401 | `{"error": "Bad password"}` |
+| 401 | `{"error": "Wrong username or password"}` (the same reply for an unknown username, a wrong password, or a field that isn't a string, so the reply doesn't reveal which usernames exist) |
+| 429 | `{"error": "Too many requests. Try again in N minute(s)."}` with a `Retry-After` header (more than 20 login attempts in 15 minutes from one address) |
+
+The token stops working 24 hours after login; a protected route then answers 401 `Invalid JWT` and the pages ask the user to log in again.
 
 ```bash
 curl -X POST http://localhost:3000/api/auth \
