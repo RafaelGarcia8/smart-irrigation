@@ -33,6 +33,7 @@ Commands and settings go to a node by publishing to its AWS IoT topic `irrigatio
 | POST | `/api/devices` | yes | Register a room node | 201 |
 | GET | `/api/devices/:id/readings` | yes | A node's newest readings | 200 |
 | POST | `/api/devices/:id/command` | yes | Switch auto/manual, or turn the fan on/off | 202 |
+| PUT | `/api/devices/:id` | yes | Rename a room (`name`) | 200 |
 | PUT | `/api/devices/:id/settings` | yes | Change the thresholds (`tempMax`, `humMax`) and send them to the node | 200 |
 | POST | `/api/assistant` | yes | Ask the AI device assistant about your rooms (read-only) | 200 |
 
@@ -300,6 +301,25 @@ curl -i -X POST http://localhost:3000/api/devices/PLANT-01/command \
 curl -i -X POST http://localhost:3000/api/devices/PLANT-02/command \
   -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
   -d '{"cmd":"fan","on":true}'
+```
+
+## PUT /api/devices/:id
+
+Renames a room. Only the node's owner can do it, and only the name changes: the device ID is fixed because it is the node's BLE name and part of its MQTT topics. Nothing is sent to the node.
+
+Request body: `{"name": "Room 1"}` (a string of 1 to 40 characters after trimming; no other fields).
+
+| Status | Body |
+|---|---|
+| 200 | `{"deviceId": "PLANT-01", "name": "Room 1", "tempMax": 26, "humMax": 60}` |
+| 400 | `{"error": "Send only a name, for example {\"name\":\"Room 1\"}"}` or `{"error": "name must be 1 to 40 characters"}` or `{"error": "Station IDs look like PLANT-01"}` |
+| 401 | Missing or invalid `X-Auth` token |
+| 404 | `{"error": "Station not found"}` (no such node, or it belongs to someone else) |
+
+```bash
+curl -i -X PUT http://localhost:3000/api/devices/PLANT-01 \
+  -H "X-Auth: $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Room 1"}'
 ```
 
 ## PUT /api/devices/:id/settings

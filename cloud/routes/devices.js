@@ -75,6 +75,25 @@ router.post("/devices", auth, async function (req, res) {
   res.status(201).json(device);
 });
 
+// PUT /api/devices/:id  {"name":"Room 1"} → 200 with the node
+// Owner only. Renames a room. Only the name can change: the device ID is fixed, because it is
+// the node's BLE name and part of its MQTT topics. Nothing is sent to the node.
+router.put("/devices/:id", auth, async function (req, res) {
+  const device = await findOwnedDevice(req, res);
+  if (!device) return;
+  const body = req.body;
+  if (!isObject(body) || extraFields(body, ["name"]).length) {
+    return res.status(400).json({ error: "Send only a name, for example {\"name\":\"Room 1\"}" });
+  }
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (name.length < 1 || name.length > 40) {
+    return res.status(400).json({ error: "name must be 1 to 40 characters" });
+  }
+  device.name = name;
+  await device.save();
+  res.json(deviceFields(device));
+});
+
 // GET /api/devices/:id/readings?limit=1 → newest readings first, only for the node's owner
 router.get("/devices/:id/readings", auth, async function (req, res) {
   const device = await Device.findOne({ deviceId: req.params.id, owner: req.username });

@@ -470,6 +470,26 @@ function createCard(station) {
   const title = el("h2", null, station.name + " ");
   title.appendChild(el("small", null, station.deviceId));
   box.appendChild(title);
+  if (isLoggedIn()) {
+    // Rename: asks for a new name, saves it with PUT /api/devices/:id, and shows the saved name
+    const rename = el("button", "rename", "Rename");
+    rename.type = "button";
+    rename.addEventListener("click", async function () {
+      const current = title.firstChild.textContent.trim();
+      const name = (window.prompt("New name for " + station.deviceId + " (1 to 40 characters)", current) || "").trim();
+      if (!name || name === current) return;
+      try {
+        const saved = await api("/devices/" + encodeURIComponent(station.deviceId), {
+          method: "PUT",
+          body: JSON.stringify({ name: name }),
+        });
+        title.firstChild.textContent = saved.name + " ";
+      } catch (ex) {
+        window.alert("Couldn't rename the room: " + ex.message);
+      }
+    });
+    box.appendChild(rename);
+  }
   entry.live = el("div", "live");
   box.appendChild(entry.live);
   if (isLoggedIn()) box.appendChild(buildControls(entry));   // controls need a logged-in user (the API checks too)
