@@ -4,7 +4,7 @@ ECE 413 Web Programming and the Internet of Things, Fall 2026 · Team: Rafael, E
 
 Live website: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> · Pitch video: <https://youtu.be/WgG9FNynchg> · Demo video: <https://youtu.be/EMXCIr-gvuM> · Demo login: see the README.
 
-> **Status (Dec 15):** every section describes the code on `final/integration` and the hardware as built: two rooms with the same circuit (a DHT11 and two LEDs each), a gateway, AWS and the live website. All of it was run together on Dec 15, and section 4 gives the results from the build log. What is still missing is the pictures (photos, screenshots, AWS console shots), the video links and a few tests that were not run; each is marked `TODO` with what is needed and from whom. Every `TODO` must be filled in or removed before submission.
+> **Status (Dec 16):** every section describes the code on `main` and the hardware as built: two rooms with the same circuit (a DHT11 and two LEDs each), a gateway, AWS and the live website. All of it was run together on Dec 15 and 16, and section 4 gives the results from the build log. This report has no pictures (photos, screenshots, AWS console shots); the demo video shows the hardware and the site instead. A few tests were not run, and section 4 says which.
 
 ## 1. Overview
 
@@ -27,8 +27,6 @@ Commands:  browser ─▶ Express app on Lambda ─irrigation/<id>/command─▶
 Express app on Lambda + API Gateway also uses:
   MongoDB Atlas (accounts, rooms, thresholds) and the Claude API (AI assistant, read-only)
 ```
-
-TODO (Evan): add the architecture diagram image (`docs/img/architecture.png`, the same one as Slide 6 of the demo video) to replace or supplement the text diagram.
 
 **Names kept from the first version.** The project began as a smart irrigation system, and the application changed to two-room ventilation on Dec 13. By then the AWS side was live in Evan's account, and only Evan can change it. So the names that are built into it stayed as they were: the device IDs `PLANT-01` and `PLANT-02` (which are also the nodes' BLE names), the MQTT topics `irrigation/<id>/telemetry` and `irrigation/<id>/command`, the AWS resource names (`irrigation-gateway`, `irrigation_telemetry`, `irrigation-app`, `irrigation-api`) and the repository name. They are only identifiers; nothing in the system depends on what they mean. Each room gets its readable name ("Room 1", "Room 2") from the `name` field stored with its device in MongoDB, and the website shows that name.
 
@@ -98,7 +96,7 @@ Both nodes are the same circuit. Arduino pin numbers are for the board set to Fe
 
 **Finding the pads.** Room 1's board is a clone with 13 pins per side (an extra `B+`/`B−` pin at the USB end), so every pad is one position further from the USB connector than on Room 2's 12-pin nice!nano. Wires are placed by the label printed next to each pad, never by counting (section 6, item 12). Pad `008` is not used for the sensor: with the DHT11's data line on it, the clone would not start up on USB (section 6, item 14).
 
-The step-by-step build guide with a test after each stage is `station/WIRING.md`. Both circuits were built as this section describes and tested on Dec 15 (section 4). TODO (Peter, with whoever has the nodes): photos of both built nodes and a circuit diagram image in `docs/img/`.
+The step-by-step build guide with a test after each stage is `station/WIRING.md`. Both circuits were built as this section describes and tested on Dec 15 (section 4). This report has no photos or circuit diagram image; the demo video shows both built nodes.
 
 ### 2.3 Gateway and BLE
 
@@ -278,24 +276,24 @@ The system was built and tested on the real hardware on Dec 14 and 15: both room
 
 | # | Evidence | Shows |
 |---|---|---|
-| R1 | Built as described in section 2.2 (Room 1 on the 13-pin clone, Room 2 on the nice!nano, each with a DHT11, a fan LED and a status LED). TODO (whoever has the nodes; Rafael built and tested them): photo of both room nodes, wired, with the gateway | Hardware for both nodes |
-| R2 | Result on Dec 15: Room 1 gave 310 readings in 30 minutes with none empty and 614 in one hour with 1 empty; Room 2 read 24.1 °C and 23–31 %. TODO (whoever has the nodes): Serial Monitor screenshot of each node printing its own `id` with real `temp` and `hum` every 5 s | Both nodes read their sensors periodically |
-| R3 | Result on Dec 15: the gateway log showed `status: wifi=ok mqtt=ok stations=2 PLANT-02 PLANT-01` and a publish line for each room. TODO (whoever has the gateway): screenshot of that Serial Monitor | BLE from both nodes to the gateway |
-| R4 | Result on Dec 15, seen from the gateway's side: telemetry published for both rooms, and `command → PLANT-02 sent: {"cmd":"fan","on":true}` for a command from the website. TODO (Evan, the only one with the AWS console): screenshot of the AWS IoT MQTT test client subscribed to `irrigation/#` showing telemetry from both rooms and a command | Telemetry and commands through AWS IoT Core |
-| R5 | Result on Dec 15: the dashboard, which reads DynamoDB through the API, showed fresh readings for both rooms. TODO (Evan): screenshot of the DynamoDB `Readings` items for PLANT-01 and for PLANT-02 | Records stored per device |
-| R6 | Result on Dec 15: both room cards updated about every 5 s with real readings (demo account). TODO (Rafael): desktop screenshot of the dashboard once the restyling of the site is finished, each card with temperature, humidity, mode, fan state and thresholds | Both nodes shown separately with reported state |
-| R7 | Not checked yet: the site is being restyled, and the final design has not been viewed at phone or tablet width. TODO (Rafael): check the final design at both widths and add a screenshot of each | Responsive design |
-| R8 | Result on Dec 15: breathing on Room 1's DHT11 took its humidity to 97 % and its fan LED turned on; back at 42 % it turned off. This was run before Room 2 was built, so "Room 2 unchanged" was not observed in this test. TODO (whoever has the nodes): video with both nodes in frame, and both cards | Automatic control, per room |
-| R9 | Result on Dec 15: the same test on Room 2 took its humidity to 84 % (fan LED on) and back to 39 % (fan LED off). The log does not record Room 1's LED during this test. TODO (whoever has the nodes): video with both nodes in frame, and both cards | Automatic control, per room |
-| R10 | Result on Dec 15: Room 1's `humMax` changed from the dashboard to 11 (fan on within a second), 15 (on) and 60 (off), sent to PLANT-01 only. `tempMax` stayed at 26 in every one of those commands; a `tempMax` change was not tested. TODO (Rafael): screenshot of the card showing the new threshold reported by the node | Settings, automatic control |
-| R11 | Result on Dec 15: Room 2 "Fan on" lit Room 2's fan LED and status LED and left Room 1 unchanged; "Auto" turned both LEDs off and the card showed "Confirmed by PLANT-02: switch to auto done." Not run: the same from Room 1's card, and "Fan off" from the website. TODO (Rafael): run those, and record a manual override in each room (card waiting, then the reported state; the other room unchanged) | Manual control, back to auto, device-specific commands, reported state |
-| R12 | Result on Dec 15, from the command line: `curl` on `/api/devices` without a token answered 401 after the deploy (the deploy workflow makes the same check). Not shown in a browser yet. TODO (Rafael): screenshot of the logged-out request answering 401 | Protected actions need authentication |
-| R13 | Result on Dec 15: two error messages were seen on the live site: "The assistant is not configured" while `ANTHROPIC_API_KEY` was not set, and "That station is already registered" when a second account tried to add PLANT-01. Not run: a command sent while its node is unplugged (the message after 20 s) and the "Offline?" line. TODO (Rafael): run that test and add a screenshot of the message | Error feedback |
-| R14 | Result so far: with the hotspot off the gateway showed `wifi=down` and kept both BLE connections (Dec 15), and the spare node board, running the Room 1 firmware, reconnected to the gateway on its own (Dec 14). Not run or not timed: Wi-Fi back on (no reconnect time was measured), a node unplugged and plugged back in, a gateway reset. TODO (Evan and Rafael): run the three tests and add the gateway log with the times | Reconnects |
-| R15 | Result on Dec 15: the three questions in the table above, answered by `claude-opus-5-5` as described there. TODO (Rafael): screenshot of the three answers | AI assistant |
-| R16 | TODO (Rafael): screenshots of the home and references pages once the restyling is finished | Project pages |
+| R1 | Built as described in section 2.2 (Room 1 on the 13-pin clone, Room 2 on the nice!nano, each with a DHT11, a fan LED and a status LED). No photo is included; the demo video shows the nodes and the gateway. | Hardware for both nodes |
+| R2 | Result on Dec 15: Room 1 gave 310 readings in 30 minutes with none empty and 614 in one hour with 1 empty; Room 2 read 24.1 °C and 23–31 %. No screenshot is included. | Both nodes read their sensors periodically |
+| R3 | Result on Dec 15: the gateway log showed `status: wifi=ok mqtt=ok stations=2 PLANT-02 PLANT-01` and a publish line for each room. No screenshot is included. | BLE from both nodes to the gateway |
+| R4 | Result on Dec 15, seen from the gateway's side: telemetry published for both rooms, and `command → PLANT-02 sent: {"cmd":"fan","on":true}` for a command from the website. No screenshot is included. | Telemetry and commands through AWS IoT Core |
+| R5 | Result on Dec 15: the dashboard, which reads DynamoDB through the API, showed fresh readings for both rooms. No screenshot is included. | Records stored per device |
+| R6 | Result on Dec 15: both room cards updated about every 5 s with real readings (demo account). No screenshot is included. | Both nodes shown separately with reported state |
+| R7 | Checked on Dec 16 at phone width (375 px): the login page, on the live site and in a local preview, with no sideways scrolling. Checks of the other pages at phone and tablet width were not logged. The demo video shows the site at phone and tablet width. No screenshot is included. | Responsive design |
+| R8 | Result on Dec 15: breathing on Room 1's DHT11 took its humidity to 97 % and its fan LED turned on; back at 42 % it turned off. This was run before Room 2 was built, so "Room 2 unchanged" was not observed in this test. Both rooms' cards and nodes together are in the demo video. | Automatic control, per room |
+| R9 | Result on Dec 15: the same test on Room 2 took its humidity to 84 % (fan LED on) and back to 39 % (fan LED off). The log does not record Room 1's LED during this test. Both rooms' cards and nodes together are in the demo video. | Automatic control, per room |
+| R10 | Result on Dec 15: Room 1's `humMax` changed from the dashboard to 11 (fan on within a second), 15 (on) and 60 (off), sent to PLANT-01 only. `tempMax` stayed at 26 in every one of those commands; a `tempMax` change was not tested. No screenshot is included. | Settings, automatic control |
+| R11 | Result on Dec 15: Room 2 "Fan on" lit Room 2's fan LED and status LED and left Room 1 unchanged; "Auto" turned both LEDs off and the card showed "Confirmed by PLANT-02: switch to auto done." Not run: the same from Room 1's card, and "Fan off" from the website. | Manual control, back to auto, device-specific commands, reported state |
+| R12 | Result on Dec 15, from the command line: `curl` on `/api/devices` without a token answered 401 after the deploy (the deploy workflow makes the same check). Not shown in a browser yet. No browser screenshot is included. | Protected actions need authentication |
+| R13 | Result on Dec 15: two error messages were seen on the live site: "The assistant is not configured" while `ANTHROPIC_API_KEY` was not set, and "That station is already registered" when a second account tried to add PLANT-01. Not run: a command sent while its node is unplugged (the message after 20 s) and the "Offline?" line. | Error feedback |
+| R14 | Result so far: with the hotspot off the gateway showed `wifi=down` and kept both BLE connections (Dec 15), and the spare node board, running the Room 1 firmware, reconnected to the gateway on its own (Dec 14). Not run or not timed: Wi-Fi back on (no reconnect time was measured), a node unplugged and plugged back in, a gateway reset. | Reconnects |
+| R15 | Result on Dec 15: the three questions in the table above, answered by `claude-opus-5-5` as described there. No screenshot is included. | AI assistant |
+| R16 | The home and references pages are on the live site (both answered 200 on Dec 16). No screenshot is included. | Project pages |
 
-TODO (Evan from the DynamoDB console, or Rafael through `GET /api/devices/:id/readings?limit=100`): a short table of recorded readings (time, room, temp, hum, mode, output) for a period that includes one automatic cycle per room.
+A table of recorded readings is not included here. The History button on each room card shows the stored readings as a graph or a table, and `GET /api/devices/:id/readings?limit=N` returns them.
 
 **Not tested, so not claimed:** what the pages show a logged-out visitor (the API itself was checked: a request with no token gets 401); a command sent to an unplugged node (the 20 s failure message); how long the gateway takes to reconnect after Wi-Fi returns; a gateway reset; registering a node on a fresh account (PLANT-02 was registered to the demo account during the tests, and both IDs now belong to it); "Fan off" and manual mode from Room 1's card; the rate limits on the live site; the phone and tablet layout of the final design. The optional thermistor and servo code was never built.
 
@@ -348,7 +346,7 @@ TODO (Evan from the DynamoDB console, or Rafael through `GET /api/devices/:id/re
 22. **The newly deployed site answered 500 on some requests,** so the login page said "api is not defined" until it was reloaded. From a laptop we reproduced it: about 1 request in 100, only when several arrived together, answered by API Gateway itself, so the Lambda process was ending mid-request. The suspected cause (not confirmed, because the Lambda log is in Evan's account) is that `cloud/db.js` called `mongoose.connect()` without handling a failure, and an unhandled rejection ends the Node process. `db.js` now catches the failure and retries with a small pool, and `lambda.js` logs unhandled rejections. After the fix was deployed, 150 rounds of the page-load pattern (750 requests) gave no 500s, where the same pattern had given 3 failures in about 600 requests.
 23. **The first test on the live site found two leftovers.** Room 1 was still named "Basil" from the irrigation phase and the site had no way to rename a room, so we added `PUT /api/devices/:id` and a Rename button. And the assistant answered "The assistant is not configured", because `ANTHROPIC_API_KEY` was not set on the Lambda; Evan added it in the Lambda console, and the three test questions then passed.
 
-TODO (Rafael and Evan): run the tests that are still open in section 4 (a command to an unplugged node, Wi-Fi off and on with the reconnect time, a gateway reset), log them in `docs/log.md`, and add here any problem they show.
+Three tests were not run as logged tests: a command to an unplugged node, Wi-Fi off and on with the reconnect time, and a gateway reset. Problems they might show are therefore not in this list.
 
 ## 7. Contributions
 
@@ -377,7 +375,7 @@ The team agreed to split every area equally. Each column totals 100 %.
 - nRF Connect for Mobile (Nordic Semiconductor), used to test node BLE
 - Thermistor Beta (B parameter) equation, used only by the optional thermistor code (not part of the built system): <https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation>
 - Arduino CLI, used to compile the firmware: <https://arduino.github.io/arduino-cli/>
-- ELEGOO UNO R3 "Most Complete Starter Kit": the source of the first DHT11 module, which we first thought was faulty (section 6, items 13 and 14). TODO (whoever has the nodes and the receipt): say which parts of the built nodes came from the kit (LEDs, resistors, breadboards, jumper wires), name the DHT11 modules that were bought, and link the DHT11 datasheet
+- ELEGOO UNO R3 "Most Complete Starter Kit": the source of the first DHT11 module, which we first thought was faulty (section 6, items 13 and 14). Which other parts of the built nodes came from the kit, and the model of the DHT11 modules that were bought, were not recorded.
 
 **Cloud and web**
 - AWS IoT Core developer guide: <https://docs.aws.amazon.com/iot/latest/developerguide/>
@@ -391,5 +389,5 @@ The team agreed to split every area equally. Each column totals 100 %.
 - Anthropic TypeScript/JavaScript SDK (`@anthropic-ai/sdk`): <https://github.com/anthropics/anthropic-sdk-typescript>
 
 **AI tools**
-- **Claude via Claude Code (Anthropic):** used throughout the project as a coding assistant. It drafted the node and gateway firmware, the AWS setup and deploy scripts, the Express API, the web pages, the API documentation, this report and the video scripts, helped debug build and AWS errors, and carried out the re-scope from irrigation to ventilation across parallel branches. The work was drafted on separate branches for a team member to review and merge, and it was tested on the real hardware and on the live AWS setup; the build log records the problems the tests found and how each was fixed. TODO (Rafael, Evan and Peter, each for themselves): add anything else you used AI tools for.
+- **Claude via Claude Code (Anthropic):** used throughout the project as a coding assistant. It drafted the node and gateway firmware, the AWS setup and deploy scripts, the Express API, the web pages, the API documentation, this report and the video scripts, helped debug build and AWS errors, and carried out the re-scope from irrigation to ventilation across parallel branches. The work was drafted on separate branches for a team member to review and merge, and it was tested on the real hardware and on the live AWS setup; the build log records the problems the tests found and how each was fixed.
 - **Claude API (Anthropic), model `claude-opus-5-5`:** used at run time by the AI device assistant (section 2.9), which sends the user's own room data as context with each question. Documentation: <https://docs.anthropic.com/>
