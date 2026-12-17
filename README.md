@@ -16,7 +16,7 @@ Commands from the website (auto/manual, fan on/off, new thresholds) travel the o
 |---|---|
 | Live website | <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> (the live URL as of Dec 15; deployed from `main` by the GitHub Actions workflow) |
 | Pitch video (≤ 5 min) | <https://youtu.be/WgG9FNynchg> (4:29) |
-| Demo video (15–20 min) | TODO (all): paste the unlisted YouTube link once the demo video is uploaded |
+| Demo video (15–20 min) | <https://youtu.be/EMXCIr-gvuM> (16:49) |
 | API documentation | [docs/api.md](docs/api.md) |
 | Project report | [docs/report.md](docs/report.md) |
 

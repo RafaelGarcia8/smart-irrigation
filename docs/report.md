@@ -2,7 +2,7 @@
 
 ECE 413 Web Programming and the Internet of Things, Fall 2026 · Team: Rafael, Evan, Peter
 
-Live website: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> · Pitch video: <https://youtu.be/WgG9FNynchg> · Demo video: TODO (all): unlisted YouTube link after upload · Demo login: see the README.
+Live website: <https://l2hp5u0wmg.execute-api.us-east-2.amazonaws.com> · Pitch video: <https://youtu.be/WgG9FNynchg> · Demo video: <https://youtu.be/EMXCIr-gvuM> · Demo login: see the README.
 
 > **Status (Dec 15):** every section describes the code on `final/integration` and the hardware as built: two rooms with the same circuit (a DHT11 and two LEDs each), a gateway, AWS and the live website. All of it was run together on Dec 15, and section 4 gives the results from the build log. What is still missing is the pictures (photos, screenshots, AWS console shots), the video links and a few tests that were not run; each is marked `TODO` with what is needed and from whom. Every `TODO` must be filled in or removed before submission.
 
