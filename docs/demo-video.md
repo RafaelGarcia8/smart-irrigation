@@ -34,7 +34,7 @@ Now I turn off the phone hotspot the gateway uses. The log shows Wi-Fi down, the
 
 **4:05–4:40 · Rafael · slide 7 “Create an account. Log in. Own your rooms.”**
 
-This is the website. You create an account; the server stores only a bcrypt hash of the password. Logging in returns a token that the page sends with every request, and it expires after twenty-four hours. Each node belongs to one account: when this new account tries to add PLANT-01, the server answers that it’s already registered. So I log out with the Log out button, which takes me back to the login page, and log in as our demo account, which added both rooms with this same form. (Use an untaken username and a password of 8+ characters; show the password-mismatch message once.)
+This is the website. The forms check each field, the password can be shown, and the login page warns when Caps Lock is on. You create an account; the server stores only a bcrypt hash of the password. Logging in returns a token that the page sends with every request, and it expires after twenty-four hours. Each node belongs to one account: when this new account tries to add PLANT-01, the server answers that it’s already registered. So I log out with the Log out button, which takes me back to the login page, and log in as our demo account, which added both rooms with this same form. (Use an untaken username and a password of 8+ characters; show the password-mismatch message once.)
 
 **4:40–5:05 · Rafael · slide 8 “One card per room, from what the node reports.”**
 
@@ -58,7 +58,7 @@ The assistant is our extra credit. It loads my rooms and their latest readings f
 
 **8:05–8:30 · Rafael · slide 13 “The website.”**
 
-The home page explains the project, the sensors and outputs, what’s automatic, the architecture and the team, and the references page lists every library and service and how we used AI tools. The site is mobile first: here it is live at phone width, and at tablet width, with the same dashboard and menu. (Open Chrome’s device toolbar, ⌘⌥I then ⌘⇧M, and switch between iPhone and iPad; or narrow the window.) Now each of us shows the code behind it, starting with Peter.
+The home page explains the project, the sensors and outputs, what’s automatic, the architecture and the team, and the references page lists every library and service and how we used AI tools. The same introduction, with what each of us built, is below the login form. The site is mobile first: here it is live at phone width and at tablet width. And after fifteen minutes without activity it logs you out by itself. (Device toolbar: ⌘⌥I then ⌘⇧M, switch between iPhone and iPad. Then open /dashboard.html?idle=1, leave the mouse and keyboard alone for one minute, and cut the wait in editing: the login page says you were logged out after 1 minute of inactivity. Do this last, because it logs out every tab.) Now each of us shows the code behind it, starting with Peter.
 
 ## Part 2: how we built it
 
