@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Log in · Smart Ventilation</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pages.css">
   <script src="js/api.js"></script>
   <script src="js/login.js"></script>
 </head>
@@ -17,22 +18,144 @@
     <a href="references.html">References</a>
     <a id="authLink" href="login.html">Log in</a>
   </nav>
-  <main class="auth">
-    <!-- One centred card (.auth-card in css/style.css) holds the whole form -->
-    <section class="panel auth-card">
-    <span class="mark" aria-hidden="true"></span>
-    <h1>Log in</h1>
-    <p class="muted">Welcome back. Log in to see and control your rooms.</p>
-    <form id="loginForm">
-      <label for="username">Username</label>
-      <input id="username" name="username" autocomplete="username" required>
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit" id="loginBtn">Log in</button>
-      <p id="error" class="error" role="alert"></p>
-    </form>
-    <p class="switch">No account yet? <a href="register.html">Create one</a>.</p>
-    </section>
+  <main class="login-page">
+    <!-- The login card fills the first screen; the project and team introduction is below it,
+         reached by scrolling (or with the "About this project" link under the card). -->
+    <div class="auth">
+      <!-- One centred card (.auth-card in css/style.css) holds the whole form -->
+      <section class="panel auth-card">
+        <span class="mark" aria-hidden="true"></span>
+        <h1>Log in</h1>
+        <p class="muted">Welcome back. Log in to see and control your rooms.</p>
+
+        <!-- Shown by js/login.js only after an automatic logout (login.html?reason=idle) -->
+        <p id="idleNotice" class="notice" role="status" hidden></p>
+        <!-- Shown by js/login.js when the server rejects the login or can't be reached -->
+        <p id="error" class="banner-error" role="alert" hidden></p>
+
+        <!-- novalidate: js/login.js checks the fields itself so each message appears under its field -->
+        <form id="loginForm" novalidate>
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" autocapitalize="none"
+                 spellcheck="false" required aria-describedby="usernameError">
+          <p id="usernameError" class="field-error" hidden></p>
+
+          <label for="password">Password</label>
+          <div class="password-row">
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                   required aria-describedby="passwordError capsWarning">
+            <button type="button" id="togglePassword" class="secondary" aria-pressed="false"
+                    aria-controls="password">Show</button>
+          </div>
+          <p id="capsWarning" class="field-hint" hidden>Caps Lock is on.</p>
+          <p id="passwordError" class="field-error" hidden></p>
+
+          <button type="submit" id="loginBtn">Log in</button>
+        </form>
+
+        <p class="field-hint session-note">For your security you are logged out automatically
+          after <span id="idleMinutes">15 minutes</span> without activity.</p>
+
+        <div class="switch">
+          <p>No account yet?</p>
+          <a class="button secondary" href="register.html">Create an account</a>
+        </div>
+      </section>
+      <a class="scroll-hint" href="#about">About this project and the team &darr;</a>
+    </div>
+
+    <!-- Project and team introduction (styled by .page rules in css/pages.css) -->
+    <div class="page" id="about">
+      <header class="hero">
+        <p class="eyebrow">Two rooms, two sensor nodes, one dashboard</p>
+        <h2 class="intro-title">About Smart Ventilation</h2>
+        <p class="lead">Two rooms keep themselves comfortable and their air fresh, each with
+          its own small sensor node. A node switches its room's fan on when the room gets too
+          warm or too humid, and off again once the room has recovered. In this prototype an
+          LED stands in for each fan. This website shows each room's latest readings and lets
+          the owner change the limits or take over the fan by hand.</p>
+      </header>
+
+      <section aria-labelledby="intro-hw">
+        <h2 id="intro-hw">Sensors, outputs and what is automatic</h2>
+        <div class="grid three">
+          <div class="panel">
+            <h3>Sensors</h3>
+            <ul>
+              <li>Each room node has a DHT11 sensor that measures temperature and humidity</li>
+              <li>Each node has its own device ID (<code>PLANT-01</code>, <code>PLANT-02</code>)
+                and includes it in every reading</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Outputs</h3>
+            <ul>
+              <li>An LED that stands in for the room's fan: lit means the fan would be running</li>
+              <li>A status LED, lit while the room is in manual mode</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Automatic control</h3>
+            <ul>
+              <li>The fan turns on when the temperature or the humidity reaches the room's
+                limit (26&nbsp;&deg;C and 60&nbsp;% by default)</li>
+              <li>It turns off once the room is 1&nbsp;&deg;C and 5&nbsp;% below both limits</li>
+              <li>The decision is made on the node, so it works without Wi-Fi or the cloud</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="intro-arch">
+        <h2 id="intro-arch">From the room to this website</h2>
+        <ol class="flow" aria-label="Path of a reading from the room nodes to the browser">
+          <li><strong>Room nodes &times;2</strong><small>nRF52840; DHT11 + fan LED each</small></li>
+          <li data-link="Bluetooth LE"><strong>Gateway</strong><small>ESP32</small></li>
+          <li data-link="MQTT over TLS"><strong>AWS IoT Core</strong><small>one telemetry topic per node</small></li>
+          <li data-link="IoT rule"><strong>DynamoDB</strong><small>Readings table</small></li>
+          <li data-link="query"><strong>Express app</strong><small>AWS Lambda + API Gateway, accounts in MongoDB Atlas</small></li>
+          <li data-link="HTTPS + JSON"><strong>Browser</strong><small>this website</small></li>
+        </ol>
+        <p>Commands travel the other way: the website's API publishes each command to the one
+          node it names, the gateway writes it to that node over Bluetooth, and the dashboard
+          shows the state the node reports back.</p>
+      </section>
+
+      <section class="team" aria-labelledby="intro-team">
+        <h2 id="intro-team">Team and contributions</h2>
+        <div class="grid three">
+          <div class="panel">
+            <h3>Peter</h3>
+            <ul>
+              <li>Hardware: the two room nodes (boards, DHT11 sensors, fan and status LEDs)</li>
+              <li>Room node wiring, sensing, automatic control and Bluetooth to the gateway</li>
+              <li>Built and debugged the milestone station</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Evan</h3>
+            <ul>
+              <li>IoT infrastructure: gateway to AWS IoT Core over MQTT/TLS</li>
+              <li>AWS account and cloud deployment (IoT rule, DynamoDB, Lambda, API Gateway)</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Rafael</h3>
+            <ul>
+              <li>Website: accounts, dashboard and device controls</li>
+              <li>REST API and AI assistant</li>
+              <li>End-to-end testing</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer class="muted">
+        <p>ECE 413/513 Web Programming and the Internet of Things, Fall 2026.
+          <a href="index.html">More about the project</a> ·
+          <a href="references.html">References and AI use</a>.</p>
+      </footer>
+    </div>
   </main>
 </body>
 </html>

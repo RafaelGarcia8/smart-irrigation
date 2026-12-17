@@ -24,7 +24,70 @@ function isLoggedIn() {
 
 function logout() {
   localStorage.removeItem("token");
+  localStorage.removeItem(ACTIVITY_KEY);
   location.href = "login.html";
+}
+
+// ---------- Automatic logout after inactivity ----------
+// A logged-in user who does nothing for IDLE_MINUTES is logged out, so a dashboard left open
+// on a shared computer can't be used by the next person. "Doing something" means a click, a key
+// press, scrolling, a touch or moving the mouse; the pages' own background polling does not
+// count. The time of the last action is kept in localStorage, which every tab of the site
+// shares, so working in one tab keeps the others logged in and all of them log out together.
+// This is separate from the token's own 24-hour expiry, which the server enforces.
+const IDLE_MINUTES = 15;
+const ACTIVITY_KEY = "lastActivity";      // localStorage: time of the last user action (ms)
+const IDLE_TEST_KEY = "idleTestMinutes";  // sessionStorage: a shorter limit for this tab only
+
+// The limit in minutes. Opening any page with ?idle=1 (1 to 15) shortens it for this browser
+// tab, so the logout can be demonstrated without waiting a quarter of an hour. It can only
+// make the limit shorter, never longer.
+function idleMinutes() {
+  const asked = Number(new URLSearchParams(location.search).get("idle"));
+  if (Number.isInteger(asked) && asked >= 1 && asked <= IDLE_MINUTES) {
+    sessionStorage.setItem(IDLE_TEST_KEY, String(asked));
+  }
+  const saved = Number(sessionStorage.getItem(IDLE_TEST_KEY));
+  return saved >= 1 && saved <= IDLE_MINUTES ? saved : IDLE_MINUTES;
+}
+
+function noteActivity() {
+  localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+}
+
+// Logs out and says why on the login page, if the last action is older than the limit
+function logoutIfIdle(minutes) {
+  if (!isLoggedIn()) return;
+  const last = Number(localStorage.getItem(ACTIVITY_KEY));
+  if (last && Date.now() - last > minutes * 60000) {
+    localStorage.removeItem("token");
+    localStorage.removeItem(ACTIVITY_KEY);
+    location.href = "login.html?reason=idle&minutes=" + minutes;
+  }
+}
+
+// Called once per page. Does nothing for a visitor who isn't logged in.
+function watchIdle() {
+  const minutes = idleMinutes();
+  if (!isLoggedIn()) return;
+  if (!localStorage.getItem(ACTIVITY_KEY)) noteActivity();   // a login from before this feature
+  logoutIfIdle(minutes);                                     // for example, a laptop reopened hours later
+
+  // Record activity at most once every 2 s; mousemove alone can fire hundreds of times a second
+  let lastNoted = 0;
+  function onActivity() {
+    if (Date.now() - lastNoted < 2000) return;
+    lastNoted = Date.now();
+    noteActivity();
+  }
+  ["click", "keydown", "scroll", "touchstart", "pointerdown", "mousemove"].forEach(function (type) {
+    window.addEventListener(type, onActivity, { passive: true, capture: true });
+  });
+  setInterval(function () { logoutIfIdle(minutes); }, 5000);
+  // A tab that was in the background may not have run its timer; check as soon as it is shown
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) logoutIfIdle(minutes);
+  });
 }
 
 // The links every page shows in its <nav>, in order. Pages only need an empty
@@ -106,6 +169,7 @@ function makeLink(href, text, className) {
 // Builds the nav, then shows "Log in" or "Log out" depending on whether a token is saved
 document.addEventListener("DOMContentLoaded", function () {
   buildNav();
+  watchIdle();   // log out after IDLE_MINUTES without activity (only while logged in)
   const link = document.querySelector("#authLink");
   if (!link) return;
   if (isLoggedIn()) {

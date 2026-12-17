@@ -313,6 +313,34 @@ input:focus-visible, textarea:focus-visible {
 
 /* Log in / register: one narrow card in the middle of the page */
 main.auth { max-width: 440px; padding-top: 32px; }
+
+/* The login page: the card takes the whole first screen, so the project and team introduction
+   underneath (.page, css/pages.css) is only seen by scrolling down. */
+.login-page .auth {
+  display: flex;
+  flex-direction: column;
+  max-width: 440px;
+  min-height: calc(100vh - var(--nav-h) - 40px);
+  margin: 0 auto;
+  padding-top: 8px;
+}
+.scroll-hint { margin: auto auto 0; padding: 20px 0 8px; font-size: 0.9rem; color: var(--muted); }
+.login-page .intro-title { font-size: 1.8rem; margin: 12px 0 8px; }
+.login-page .page { padding-top: 24px; border-top: 1px solid var(--line); }
+
+/* Login form feedback */
+.banner-error { margin: 12px 0 0; padding: 10px 12px; color: var(--error); background: var(--error-bg); border-left: 4px solid var(--error); }
+.auth-card .notice { margin: 12px 0 0; }
+.field-error { margin: -2px 0 4px; font-size: 0.9rem; color: var(--error); }
+.field-hint { margin: -2px 0 4px; font-size: 0.9rem; color: var(--muted); }
+#capsWarning { color: var(--warn-text); background: var(--warn-bg); padding: 4px 8px; }
+input[aria-invalid="true"] { border-color: var(--error); }
+.password-row { display: flex; gap: 8px; }
+.password-row input { flex: 1; min-width: 0; }
+.auth-card .password-row button { margin-top: 0; min-width: 4.5rem; padding: 10px 12px; }
+.session-note { margin: 14px 0 0; }
+.login-page .auth-card .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.login-page .auth-card .switch p { margin: 0; }
 .auth-card { padding: 24px 20px; box-shadow: var(--shadow-md); }
 .auth-card .mark { width: 40px; height: 40px; border-radius: 0; }
 .auth-card h1 { margin-top: 12px; }
